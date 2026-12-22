@@ -27,7 +27,7 @@ async function cargar(){
   <p>${j.autor?'Por '+j.autor:''}</p>
   ${j.enlace?`<a href="${j.enlace}" target="_blank" rel="noopener">▶ Jugar</a>`:''}
   <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
-  :'<p>No hay juegos</p>';
+  :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
 }
 async function megusta(id,btn){
  const r=await(await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH'})).json();
