@@ -198,7 +198,9 @@ async function jugar(id,btn){
  document.getElementById('grid').hidden=true;
  document.getElementById('abrir').parentElement.hidden=true;
  zona.hidden=false;zona.classList.remove('entrando');void zona.offsetWidth;zona.classList.add('entrando');
- zona.innerHTML='<h3>'+esc(j.titulo)+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
+ zona.innerHTML='<h3>'+esc(j.titulo)+'</h3><div id="juego-salida"></div>'
+  +'<p><button type="button" onclick="megusta('+j.id+',this)">❤️ Me gusta · '+(j.me_gusta||0)+'</button> '
+  +'<button id="juego-atras" type="button">← Atrás</button></p>';
  document.getElementById('juego-atras').onclick=()=>atrasConAnimacion(zona,()=>{
    zona.hidden=true; zona.innerHTML='';
    document.querySelector('header').hidden=false;
