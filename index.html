@@ -254,7 +254,7 @@ async function jugar(id,btn){
     const st=sc.storage;
     st.addWebStore([st.AssetType.ImageVector,st.AssetType.ImageBitmap,st.AssetType.Sound],
       a=>'https://assets.scratch.mit.edu/internalapi/asset/'+a.assetId+'.'+a.dataFormat+'/get/');
-    await sc.loadProject(datos); sc.relayout(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag();
+    await sc.loadProject(datos); sc.relayout(); adaptarOrientacion(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag();
     salida.querySelector('p').remove();
    }catch(e){salida.innerHTML='<p>Error al cargar el juego de Scratch: '+e.message+'</p>';}
    return;
@@ -279,6 +279,24 @@ async function jugar(id,btn){
   consola.textContent+='\n— Fin del juego —';
  }catch(e){consola.textContent+='\nError: '+e.message;}
 }
+function adaptarOrientacion(){
+ const juego=document.getElementById('scratch');
+ const zona=document.getElementById('juego-zona');
+ if(!juego||!zona||zona.hidden)return;
+ const movil=matchMedia('(pointer:coarse)').matches;
+ const horizontal=innerWidth>innerHeight;
+ if(movil&&horizontal){
+   juego.classList.add('pantalla-completa');
+   if(juego.requestFullscreen&&!document.fullscreenElement)
+     juego.requestFullscreen().catch(()=>{});
+ }else{
+   juego.classList.remove('pantalla-completa');
+   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+ }
+ setTimeout(()=>window.dispatchEvent(new Event('resize')),300);
+}
+addEventListener('orientationchange',()=>setTimeout(adaptarOrientacion,250));
+addEventListener('resize',adaptarOrientacion);
 cargar();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
