@@ -61,11 +61,11 @@ document.getElementById('subir').onsubmit=async e=>{
   const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...d,portada})});
   document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar';
-  if(r.ok){e.target.reset();cargar();}};
+  if(r.ok){e.target.reset();cargar();document.getElementById('atras').click();}};
  if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
  else enviar('');
 };
 cargar();
-document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;};
-document.getElementById('abrir').onclick=()=>{const f=document.getElementById('subir');f.hidden=!f.hidden;};
+document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;};
+document.getElementById('abrir').onclick=()=>{document.getElementById('subir').hidden=false;document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};
 </script></body></html>
