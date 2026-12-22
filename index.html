@@ -29,7 +29,9 @@ input,textarea{border-radius:0;border:3px solid #000;background:#f4f4f4;color:#1
 button{border-radius:0;border:3px solid #000;background:#38b764;color:#fff;box-shadow:4px 4px 0 #000;text-transform:uppercase}
 button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
 a{color:#ffcd75}
-[hidden]{display:none!important}</style></head>
+[hidden]{display:none!important}@keyframes entrarPagina{from{opacity:0;transform:translateX(60px) scale(.98)}to{opacity:1;transform:none}}
+.entrando{animation:entrarPagina .45s steps(8,end)}
+@media(prefers-reduced-motion:reduce){.entrando{animation:none}}</style></head>
 <body><header><h1>🎮 TusMiniJuegos</h1>
 <p>Abierto para todo el mundo: sube tu juego y quedará publicado aquí.</p></header>
 <main><div style="display:flex;justify-content:flex-end;margin-bottom:1rem"><button id="abrir" type="button">⬆️ Sube tu juego</button></div><form id="subir" hidden><strong>⬆️ Subir un juego o proyecto</strong>
@@ -84,7 +86,7 @@ async function jugar(id){
  document.querySelector('header').hidden=true;
  document.getElementById('grid').hidden=true;
  document.getElementById('abrir').parentElement.hidden=true;
- zona.hidden=false;
+ zona.hidden=false;zona.classList.remove('entrando');void zona.offsetWidth;zona.classList.add('entrando');
  zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
  document.getElementById('juego-atras').onclick=()=>{
    zona.hidden=true; zona.innerHTML='';
@@ -135,5 +137,5 @@ async function jugar(id){
 }
 cargar();
 document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;};
-document.getElementById('abrir').onclick=()=>{document.getElementById('subir').hidden=false;document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};
+document.getElementById('abrir').onclick=()=>{const _f=document.getElementById('subir');_f.hidden=false;_f.classList.remove('entrando');void _f.offsetWidth;_f.classList.add('entrando');document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};
 </script></body></html>
