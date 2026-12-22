@@ -84,8 +84,8 @@ async function eliminar(id){
  const cabeceras={};
  if(googleCredencial)cabeceras.Authorization='Bearer '+googleCredencial;
  const r=await fetch('/api/juegos/'+id,{method:'DELETE',headers:cabeceras});
- if(!r.ok){alert('No se pudo eliminar');return;}
- cargar();
+ await cargar();
+ if(!r.ok&&window._juegos.some(j=>j.id===id))alert('No se pudo eliminar');
 }
 /* Inicio de sesión con Google: solo hace falta para publicar. El nombre del
    juego sale de la cuenta y lo comprueba el servidor; jugar no pide cuenta. */

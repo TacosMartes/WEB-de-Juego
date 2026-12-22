@@ -21,3 +21,5 @@ class handler(app.H):
         self._restaurar_ruta(); super().do_POST()
     def do_PATCH(self):
         self._restaurar_ruta(); super().do_PATCH()
+    def do_DELETE(self):
+        self._restaurar_ruta(); super().do_DELETE()
