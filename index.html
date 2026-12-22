@@ -246,7 +246,7 @@ async function jugar(id,btn){
      s.src='https://cdn.jsdelivr.net/npm/@turbowarp/scaffolding@0.4.0/dist/scaffolding-with-music.js';
      s.onload=ok;s.onerror=ko;document.head.appendChild(s);});
     const datos=await (await fetch(j.archivo)).arrayBuffer();
-    const sc=new Scaffolding.Scaffolding(); sc.editableLists=true; sc.setup();
+    const sc=new Scaffolding.Scaffolding(); window._scratch=sc; sc.editableLists=true; sc.setup();
     sc.appendTo(document.getElementById('scratch'));
     const zonaTactil=document.getElementById('scratch');
     zonaTactil.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
@@ -293,10 +293,17 @@ function adaptarOrientacion(){
    juego.classList.remove('pantalla-completa');
    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  }
- setTimeout(()=>window.dispatchEvent(new Event('resize')),300);
+ recolocarJuego();
 }
 addEventListener('orientationchange',()=>setTimeout(adaptarOrientacion,250));
 addEventListener('resize',adaptarOrientacion);
+function recolocarJuego(){
+ if(!window._scratch)return;
+ [50,250,600,1000].forEach(t=>setTimeout(()=>{try{window._scratch.relayout();}catch(e){}},t));
+}
+document.addEventListener('fullscreenchange',recolocarJuego);
+document.addEventListener('webkitfullscreenchange',recolocarJuego);
+addEventListener('orientationchange',recolocarJuego);
 cargar();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
