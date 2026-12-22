@@ -37,7 +37,6 @@ a{color:#ffcd75}
 <input name="autor" placeholder="Tu nombre">
 <textarea name="descripcion" placeholder="Descripción"></textarea>
 <label>Archivo del juego (.sb3, .py o .html)<input name="archivo" type="file" accept=".sb3,.py,.html,.htm" required></label>
-<input name="portada" type="file" accept="image/*">
 <button>Publicar</button><button id="atras" type="button" style="background:#2a2a44;color:#f5f1e8">← Atrás</button><span id="estado"></span></form>
 <div class="grid" id="grid"></div></main>
 <script>
@@ -63,7 +62,7 @@ document.getElementById('subir').onsubmit=async e=>{
  const enviar=async portada=>{
   const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:archivoTexto,archivo_nombre:d.archivo.name})});
-  document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar';
+  document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar ('+r.status+'). Si el archivo es muy grande, prueba con uno más pequeño.';
   if(r.ok){e.target.reset();cargar();document.getElementById('atras').click();}};
  if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
  else enviar('');
