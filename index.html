@@ -60,10 +60,18 @@ document.getElementById('subir').onsubmit=async e=>{
   ? await new Promise(ok=>{const l=new FileReader();l.onload=()=>ok(l.result);l.readAsDataURL(d.archivo);})
   : await d.archivo.text();
  const enviar=async portada=>{
+  const estado=document.getElementById('estado'); estado.textContent='Publicando…';
   const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:archivoTexto,archivo_nombre:d.archivo.name})});
-  document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar ('+r.status+'). Si el archivo es muy grande, prueba con uno más pequeño.';
-  if(r.ok){e.target.reset();cargar();document.getElementById('atras').click();}};
+   body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:'',archivo_nombre:d.archivo.name})});
+  if(!r.ok){estado.textContent='Error al publicar ('+r.status+')';return;}
+  const {id}=await r.json(); const TAM=1200000;
+  for(let i=0;i<archivoTexto.length;i+=TAM){
+   estado.textContent='Subiendo archivo… '+Math.round(i/archivoTexto.length*100)+'%';
+   const rp=await fetch('/api/juegos/'+id+'/archivo',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({parte:archivoTexto.slice(i,i+TAM)})});
+   if(!rp.ok){estado.textContent='Error al subir el archivo ('+rp.status+')';return;}
+  }
+  estado.textContent='Publicado ✔'; e.target.reset(); cargar(); document.getElementById('atras').click();};
  if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
  else enviar('');
 };

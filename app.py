@@ -30,7 +30,14 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
-        if urlparse(self.path).path!="/api/juegos": return self._json({"error":"no encontrado"},404)
+        ruta=urlparse(self.path).path
+        partes=ruta.strip("/").split("/")
+        if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="archivo" and partes[2].isdigit():
+            d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            with db() as con:
+                con.execute("UPDATE juegos SET archivo=archivo||? WHERE id=?",(d.get("parte",""),int(partes[2])))
+                con.commit(); return self._json({"ok":True})
+        if ruta!="/api/juegos": return self._json({"error":"no encontrado"},404)
         d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if not d.get("titulo"): return self._json({"error":"falta el título"},400)
         with db() as con:
