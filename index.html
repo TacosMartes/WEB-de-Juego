@@ -26,7 +26,7 @@ button{background:#f0b04e;cursor:pointer;font-weight:700}a{color:#f0b04e}*{box-s
 <textarea name="descripcion" placeholder="Descripción"></textarea>
 <input name="enlace" placeholder="Enlace del juego (Scratch, web…)">
 <input name="portada" type="file" accept="image/*">
-<button>Publicar</button><span id="estado"></span></form>
+<button>Publicar</button><button id="atras" type="button" style="background:#2a2a44;color:#f5f1e8">← Atrás</button><span id="estado"></span></form>
 <div class="grid" id="grid"></div></main>
 <script>
 async function cargar(){
@@ -54,5 +54,6 @@ document.getElementById('subir').onsubmit=async e=>{
  else enviar('');
 };
 cargar();
+document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;};
 document.getElementById('abrir').onclick=()=>{const f=document.getElementById('subir');f.hidden=!f.hidden;};
 </script></body></html>
