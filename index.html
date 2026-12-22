@@ -36,18 +36,18 @@ a{color:#ffcd75}
 <input name="titulo" placeholder="Título" required>
 <input name="autor" placeholder="Tu nombre">
 <textarea name="descripcion" placeholder="Descripción"></textarea>
-<input name="enlace" placeholder="Enlace del juego (Scratch, web…)">
+<label>Archivo del juego (.py o .html)<input name="archivo" type="file" accept=".py,.html,.htm" required></label>
 <input name="portada" type="file" accept="image/*">
 <button>Publicar</button><button id="atras" type="button" style="background:#2a2a44;color:#f5f1e8">← Atrás</button><span id="estado"></span></form>
 <div class="grid" id="grid"></div></main>
 <script>
 async function cargar(){
- const juegos=await(await fetch('/api/juegos')).json();
+ const juegos=await(await fetch('/api/juegos')).json();window._juegos=juegos;
  document.getElementById('grid').innerHTML=juegos.length?juegos.map(j=>`
   <article class="card">${j.portada?`<img src="${j.portada}">`:''}
   <h3>${j.titulo}</h3><p>${j.descripcion||''}</p>
   <p>${j.autor?'Por '+j.autor:''}</p>
-  ${j.enlace?`<a href="${j.enlace}" target="_blank" rel="noopener">▶ Jugar</a>`:''}
+  ${j.archivo?`<button onclick="jugar(${j.id})">▶ Jugar</button>`:''}
   <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
   :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
 }
@@ -57,14 +57,44 @@ async function megusta(id,btn){
 }
 document.getElementById('subir').onsubmit=async e=>{
  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const archivoTexto=await d.archivo.text();
  const enviar=async portada=>{
   const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...d,portada})});
+   body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:archivoTexto,archivo_nombre:d.archivo.name})});
   document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar';
   if(r.ok){e.target.reset();cargar();document.getElementById('atras').click();}};
  if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
  else enviar('');
 };
+async function jugar(id){
+ const j=window._juegos.find(x=>x.id===id); if(!j)return;
+ let zona=document.getElementById('juego-zona');
+ if(!zona){zona=document.createElement('section');zona.id='juego-zona';
+  zona.style.cssText='grid-column:1/-1;background:#000;border:4px solid #5d275d;padding:1rem';
+  document.getElementById('grid').prepend(zona);}
+ zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div>';
+ zona.scrollIntoView({behavior:'smooth'});
+ const salida=document.getElementById('juego-salida');
+ if(/\.html?$/i.test(j.archivo_nombre||'')){
+   const f=document.createElement('iframe');f.style.cssText='width:100%;height:480px;border:0;background:#fff';
+   f.setAttribute('sandbox','allow-scripts');f.srcdoc=j.archivo;salida.appendChild(f);return;
+ }
+ salida.innerHTML='<pre id="consola" style="white-space:pre-wrap;color:#38b764;min-height:200px">Cargando Python…</pre>';
+ const consola=document.getElementById('consola');
+ try{
+  if(!window._pyodide){
+   await new Promise((ok,ko)=>{const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s);});
+   window._pyodide=await loadPyodide();
+  }
+  const py=window._pyodide; consola.textContent='';
+  py.setStdout({batched:t=>{consola.textContent+=t+'\n';}});
+  py.setStderr({batched:t=>{consola.textContent+=t+'\n';}});
+  py.setStdin({stdin:()=>window.prompt('El juego pide un dato:')||''});
+  await py.runPythonAsync(j.archivo);
+  consola.textContent+='\n— Fin del juego —';
+ }catch(e){consola.textContent+='\nError: '+e.message;}
+}
 cargar();
 document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;};
 document.getElementById('abrir').onclick=()=>{document.getElementById('subir').hidden=false;document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};

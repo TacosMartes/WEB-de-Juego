@@ -8,8 +8,11 @@ def db():
     con=sqlite3.connect(DB); con.row_factory=sqlite3.Row
     con.execute("""CREATE TABLE IF NOT EXISTS juegos(
       id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, descripcion TEXT DEFAULT '',
-      autor TEXT DEFAULT '', enlace TEXT DEFAULT '', portada TEXT DEFAULT '',
+      autor TEXT DEFAULT '', enlace TEXT DEFAULT '', portada TEXT DEFAULT '', archivo TEXT DEFAULT '', archivo_nombre TEXT DEFAULT '',
       me_gusta INTEGER DEFAULT 0, creado TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    cols=[r[1] for r in con.execute("PRAGMA table_info(juegos)")]
+    for c in ("archivo","archivo_nombre"):
+        if c not in cols: con.execute(f"ALTER TABLE juegos ADD COLUMN {c} TEXT DEFAULT ''")
     return con
 class H(BaseHTTPRequestHandler):
     def _json(self,obj,code=200):
@@ -31,8 +34,8 @@ class H(BaseHTTPRequestHandler):
         d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if not d.get("titulo"): return self._json({"error":"falta el título"},400)
         with db() as con:
-            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,enlace,portada) VALUES(?,?,?,?,?)",
-                (d["titulo"],d.get("descripcion",""),d.get("autor",""),d.get("enlace",""),d.get("portada","")))
+            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,enlace,portada,archivo,archivo_nombre) VALUES(?,?,?,?,?,?,?)",
+                (d["titulo"],d.get("descripcion",""),d.get("autor",""),d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre","")))
             con.commit(); return self._json({"id":cur.lastrowid},201)
     def do_PATCH(self):
         p=urlparse(self.path).path.strip("/").split("/")
