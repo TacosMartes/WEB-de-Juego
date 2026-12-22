@@ -45,7 +45,8 @@ a{color:#ffcd75}
 <textarea name="descripcion" placeholder="Descripción"></textarea>
 <label>Archivo del juego (.sb3, .py o .html)<input name="archivo" type="file" accept=".sb3,.py,.html,.htm" required></label>
 <button>Publicar</button><button id="atras" type="button" style="background:#2a2a44;color:#f5f1e8">← Atrás</button><span id="estado"></span></form>
-<div class="grid" id="grid"></div></main>
+<div class="grid" id="grid"></div>
+<footer style="text-align:center;margin-top:2rem"><a href="/privacidad.html">Política de privacidad</a></footer></main>
 <script>
 const _fav=document.createElement('link');_fav.rel='icon';_fav.href=document.getElementById('logo').src;document.head.appendChild(_fav);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

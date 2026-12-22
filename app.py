@@ -71,7 +71,7 @@ class H(BaseHTTPRequestHandler):
         if u.path=="/api/juegos":
             q=parse_qs(u.query).get("q",[""])[0].lower()
             return self._json([j for j in cargar_juegos() if q in j["titulo"].lower()])
-        f=BASE/"index.html"; b=f.read_bytes()
+        f=BASE/("privacidad.html" if u.path=="/privacidad.html" else "index.html"); b=f.read_bytes()
         self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
