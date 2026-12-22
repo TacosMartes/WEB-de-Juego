@@ -228,12 +228,12 @@ async function jugar(id,btn){
     if(lienzo){
      const convertir=(tipo,t)=>{
        const opciones={clientX:t.clientX,clientY:t.clientY,bubbles:true,cancelable:true,button:0,buttons:tipo==='mouseup'?0:1,pointerId:1,pointerType:'touch',isPrimary:true};
-       lienzo.dispatchEvent(new PointerEvent(tipo.replace('mouse','pointer'),opciones));
+       if(tipo!=='click')lienzo.dispatchEvent(new PointerEvent(tipo.replace('mouse','pointer'),opciones));
        lienzo.dispatchEvent(new MouseEvent(tipo,opciones));
      };
-     zonaTactil.addEventListener('touchstart',e=>{e.preventDefault();convertir('mousedown',e.changedTouches[0]);},{passive:false});
+     zonaTactil.addEventListener('touchstart',e=>{e.preventDefault();convertir('mousemove',e.changedTouches[0]);convertir('mousedown',e.changedTouches[0]);},{passive:false});
      zonaTactil.addEventListener('touchmove',e=>{convertir('mousemove',e.changedTouches[0]);},{passive:false});
-     zonaTactil.addEventListener('touchend',e=>{e.preventDefault();convertir('mouseup',e.changedTouches[0]);},{passive:false});
+     zonaTactil.addEventListener('touchend',e=>{e.preventDefault();convertir('mousemove',e.changedTouches[0]);convertir('mouseup',e.changedTouches[0]);convertir('click',e.changedTouches[0]);},{passive:false});
      zonaTactil.addEventListener('touchcancel',e=>{convertir('mouseup',e.changedTouches[0]);},{passive:false});
     }
     const st=sc.storage;
