@@ -31,7 +31,11 @@ button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
 a{color:#ffcd75}
 [hidden]{display:none!important}@keyframes entrarPagina{from{opacity:0;transform:translateX(60px) scale(.98)}to{opacity:1;transform:none}}
 .entrando{animation:entrarPagina .45s steps(8,end)}
-@media(prefers-reduced-motion:reduce){.entrando{animation:none}}</style></head>
+@media(prefers-reduced-motion:reduce){.entrando{animation:none}}@keyframes salirPagina{from{opacity:1;transform:none}to{opacity:0;transform:translateX(60px) scale(.98)}}
+@keyframes volverPagina{from{opacity:0;transform:translateX(-60px) scale(.98)}to{opacity:1;transform:none}}
+.saliendo{animation:salirPagina .35s steps(7,end) forwards}
+.volviendo{animation:volverPagina .45s steps(8,end)}
+@media(prefers-reduced-motion:reduce){.saliendo,.volviendo{animation:none}}</style></head>
 <body><header><h1>🎮 TusMiniJuegos</h1>
 <p>Abierto para todo el mundo: sube tu juego y quedará publicado aquí.</p></header>
 <main><div style="display:flex;justify-content:flex-end;margin-bottom:1rem"><button id="abrir" type="button">⬆️ Sube tu juego</button></div><form id="subir" hidden><strong>⬆️ Subir un juego o proyecto</strong>
@@ -77,6 +81,15 @@ document.getElementById('subir').onsubmit=async e=>{
  if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
  else enviar('');
 };
+function atrasConAnimacion(pagina,mostrar){
+ const reducido=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const fin=()=>{pagina.classList.remove('saliendo');mostrar();
+  const casa=document.querySelector('main');
+  casa.classList.remove('volviendo');void casa.offsetWidth;casa.classList.add('volviendo');};
+ if(reducido){fin();return;}
+ pagina.classList.remove('entrando');void pagina.offsetWidth;pagina.classList.add('saliendo');
+ setTimeout(fin,340);
+}
 async function jugar(id){
  const j=window._juegos.find(x=>x.id===id); if(!j)return;
  let zona=document.getElementById('juego-zona');
@@ -88,13 +101,13 @@ async function jugar(id){
  document.getElementById('abrir').parentElement.hidden=true;
  zona.hidden=false;zona.classList.remove('entrando');void zona.offsetWidth;zona.classList.add('entrando');
  zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
- document.getElementById('juego-atras').onclick=()=>{
+ document.getElementById('juego-atras').onclick=()=>atrasConAnimacion(zona,()=>{
    zona.hidden=true; zona.innerHTML='';
    document.querySelector('header').hidden=false;
    document.getElementById('grid').hidden=false;
    document.getElementById('abrir').parentElement.hidden=false;
    window.scrollTo(0,0);
- };
+ });
  zona.scrollIntoView({behavior:'smooth'});
  const salida=document.getElementById('juego-salida');
 
@@ -136,6 +149,6 @@ async function jugar(id){
  }catch(e){consola.textContent+='\nError: '+e.message;}
 }
 cargar();
-document.getElementById('atras').onclick=()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;};
+document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
 document.getElementById('abrir').onclick=()=>{const _f=document.getElementById('subir');_f.hidden=false;_f.classList.remove('entrando');void _f.offsetWidth;_f.classList.add('entrando');document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};
 </script></body></html>
