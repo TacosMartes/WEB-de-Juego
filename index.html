@@ -79,9 +79,20 @@ async function jugar(id){
  const j=window._juegos.find(x=>x.id===id); if(!j)return;
  let zona=document.getElementById('juego-zona');
  if(!zona){zona=document.createElement('section');zona.id='juego-zona';
-  zona.style.cssText='grid-column:1/-1;background:#000;border:4px solid #5d275d;padding:1rem';
-  document.getElementById('grid').prepend(zona);}
- zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div>';
+  zona.style.cssText='background:#000;border:4px solid #5d275d;padding:1rem';
+  document.querySelector('main').appendChild(zona);}
+ document.querySelector('header').hidden=true;
+ document.getElementById('grid').hidden=true;
+ document.getElementById('abrir').parentElement.hidden=true;
+ zona.hidden=false;
+ zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
+ document.getElementById('juego-atras').onclick=()=>{
+   zona.hidden=true; zona.innerHTML='';
+   document.querySelector('header').hidden=false;
+   document.getElementById('grid').hidden=false;
+   document.getElementById('abrir').parentElement.hidden=false;
+   window.scrollTo(0,0);
+ };
  zona.scrollIntoView({behavior:'smooth'});
  const salida=document.getElementById('juego-salida');
 
