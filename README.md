@@ -12,3 +12,5 @@ Ejecutar en local: `python3 app.py` y abrir http://localhost:8000
 
 Para el currículum: «Desarrollé una web de publicación de juegos con Python y
 SQLite: API REST, subida de proyectos y sistema de me gusta.»
+
+TusMiniJuegos: almacenamiento permanente con Vercel Blob.
