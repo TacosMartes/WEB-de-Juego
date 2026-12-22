@@ -224,6 +224,15 @@ async function jugar(id,btn){
     const zonaTactil=document.getElementById('scratch');
     zonaTactil.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
     zonaTactil.addEventListener('contextmenu',e=>e.preventDefault());
+    const lienzo=zonaTactil.querySelector('canvas');
+    if(lienzo){
+     const convertir=(tipo,t)=>lienzo.dispatchEvent(new MouseEvent(tipo,
+       {clientX:t.clientX,clientY:t.clientY,bubbles:true,cancelable:true,button:0,buttons:tipo==='mouseup'?0:1}));
+     zonaTactil.addEventListener('touchstart',e=>{e.preventDefault();convertir('mousedown',e.changedTouches[0]);},{passive:false});
+     zonaTactil.addEventListener('touchmove',e=>{convertir('mousemove',e.changedTouches[0]);},{passive:false});
+     zonaTactil.addEventListener('touchend',e=>{e.preventDefault();convertir('mouseup',e.changedTouches[0]);},{passive:false});
+     zonaTactil.addEventListener('touchcancel',e=>{convertir('mouseup',e.changedTouches[0]);},{passive:false});
+    }
     const st=sc.storage;
     st.addWebStore([st.AssetType.ImageVector,st.AssetType.ImageBitmap,st.AssetType.Sound],
       a=>'https://assets.scratch.mit.edu/internalapi/asset/'+a.assetId+'.'+a.dataFormat+'/get/');
