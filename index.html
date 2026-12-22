@@ -61,7 +61,21 @@ async function cargar(){
   :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
 }
 async function megusta(id,btn){
- const r=await(await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH'})).json();
+ if(googleClientId===null){
+  try{googleClientId=(await(await fetch('/api/config')).json()).google_client_id;}catch(e){}
+ }
+ if(googleClientId&&!datosCredencial()){
+  alert('Tienes que tener cuenta iniciada para poder usar esta función');
+  return;
+ }
+ const cabeceras={};
+ if(googleCredencial)cabeceras.Authorization='Bearer '+googleCredencial;
+ const respuesta=await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH',headers:cabeceras});
+ if(respuesta.status===401){
+  alert('Tienes que tener cuenta iniciada para poder usar esta función');
+  return;
+ }
+ const r=await respuesta.json();
  btn.textContent='❤️ Me gusta · '+r.me_gusta;
 }
 /* Inicio de sesión con Google: solo hace falta para publicar. El nombre del

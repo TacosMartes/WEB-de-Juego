@@ -109,6 +109,8 @@ class H(BaseHTTPRequestHandler):
                  usuario["foto"] if usuario else "",d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre","")))
             con.commit(); return self._json({"id":cur.lastrowid},201)
     def do_PATCH(self):
+        if usuario_google(self.headers) is False:
+            return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
         p=urlparse(self.path).path.strip("/").split("/")
         if len(p)==4 and p[:2]==["api","juegos"] and p[3]=="megusta" and p[2].isdigit():
             if BLOB_ACTIVO:
