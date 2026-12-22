@@ -5,7 +5,7 @@
 header,main{max-width:960px;margin:auto;padding:1.2rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem}
 .card{background:#1c1c30;border-radius:1rem;padding:1rem}.card img{width:100%;border-radius:.6rem}
-form{display:grid;gap:.6rem;background:#1c1c30;padding:1rem;border-radius:1rem}
+form{display:grid;gap:.6rem;background:linear-gradient(135deg,#3a2c12,#57431a);border:1px solid rgba(240,176,78,.55);padding:1rem;border-radius:1rem}
 input,textarea,button{padding:.7rem;border-radius:.6rem;border:0;font:inherit}
 button{background:#f0b04e;cursor:pointer;font-weight:700}a{color:#f0b04e}</style></head>
 <body><header><h1>🎮 Juegos y proyectos</h1>
@@ -17,7 +17,7 @@ button{background:#f0b04e;cursor:pointer;font-weight:700}a{color:#f0b04e}</style
 <input name="enlace" placeholder="Enlace del juego (Scratch, web…)">
 <input name="portada" type="file" accept="image/*">
 <button>Publicar</button><span id="estado"></span></form>
-<h2>Publicados</h2><div class="grid" id="grid"></div></main>
+<div class="grid" id="grid"></div></main>
 <script>
 async function cargar(){
  const juegos=await(await fetch('/api/juegos')).json();
@@ -27,7 +27,7 @@ async function cargar(){
   <p>${j.autor?'Por '+j.autor:''}</p>
   ${j.enlace?`<a href="${j.enlace}" target="_blank" rel="noopener">▶ Jugar</a>`:''}
   <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
-  :'<p>Todavía no hay juegos. ¡Sube el primero!</p>';
+  :'<p>No hay juegos</p>';
 }
 async function megusta(id,btn){
  const r=await(await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH'})).json();
