@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Juegos y proyectos</title>
+<style>body{font-family:system-ui;margin:0;background:#10101c;color:#f5f1e8}
+header,main{max-width:960px;margin:auto;padding:1.2rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem}
+.card{background:#1c1c30;border-radius:1rem;padding:1rem}.card img{width:100%;border-radius:.6rem}
+form{display:grid;gap:.6rem;background:#1c1c30;padding:1rem;border-radius:1rem}
+input,textarea,button{padding:.7rem;border-radius:.6rem;border:0;font:inherit}
+button{background:#f0b04e;cursor:pointer;font-weight:700}a{color:#f0b04e}</style></head>
+<body><header><h1>🎮 Juegos y proyectos</h1>
+<p>Abierto para todo el mundo: sube tu juego y quedará publicado aquí.</p></header>
+<main><form id="subir"><strong>⬆️ Subir un juego o proyecto</strong>
+<input name="titulo" placeholder="Título" required>
+<input name="autor" placeholder="Tu nombre">
+<textarea name="descripcion" placeholder="Descripción"></textarea>
+<input name="enlace" placeholder="Enlace del juego (Scratch, web…)">
+<input name="portada" type="file" accept="image/*">
+<button>Publicar</button><span id="estado"></span></form>
+<h2>Publicados</h2><div class="grid" id="grid"></div></main>
+<script>
+async function cargar(){
+ const juegos=await(await fetch('/api/juegos')).json();
+ document.getElementById('grid').innerHTML=juegos.length?juegos.map(j=>`
+  <article class="card">${j.portada?`<img src="${j.portada}">`:''}
+  <h3>${j.titulo}</h3><p>${j.descripcion||''}</p>
+  <p>${j.autor?'Por '+j.autor:''}</p>
+  ${j.enlace?`<a href="${j.enlace}" target="_blank" rel="noopener">▶ Jugar</a>`:''}
+  <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
+  :'<p>Todavía no hay juegos. ¡Sube el primero!</p>';
+}
+async function megusta(id,btn){
+ const r=await(await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH'})).json();
+ btn.textContent='❤️ Me gusta · '+r.me_gusta;
+}
+document.getElementById('subir').onsubmit=async e=>{
+ e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ const enviar=async portada=>{
+  const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...d,portada})});
+  document.getElementById('estado').textContent=r.ok?'Publicado ✔':'Error al publicar';
+  if(r.ok){e.target.reset();cargar();}};
+ if(d.portada&&d.portada.size){const l=new FileReader();l.onload=()=>enviar(l.result);l.readAsDataURL(d.portada);}
+ else enviar('');
+};
+cargar();
+</script></body></html>
