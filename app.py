@@ -156,6 +156,33 @@ class H(BaseHTTPRequestHandler):
                 r=con.execute("SELECT me_gusta FROM juegos WHERE id=?",(int(p[2]),)).fetchone()
                 return self._json({"me_gusta":r["me_gusta"] if r else 0})
         self._json({"error":"no encontrado"},404)
+    def do_DELETE(self):
+        usuario=usuario_google(self.headers)
+        if usuario is False:
+            return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
+        p=urlparse(self.path).path.strip("/").split("/")
+        if len(p)!=3 or p[:2]!=["api","juegos"] or not p[2].isdigit():
+            return self._json({"error":"no encontrado"},404)
+        def es_suyo(j):
+            return usuario and ((j.get("autor_sub") and j["autor_sub"]==usuario.get("sub"))
+                                or (not j.get("autor_sub") and j.get("autor")==usuario["nombre"]))
+        if BLOB_ACTIVO:
+            juegos=cargar_juegos()
+            juego=next((j for j in juegos if j["id"]==int(p[2])),None)
+            if not juego: return self._json({"error":"no encontrado"},404)
+            if not es_suyo(juego): return self._json({"error":"solo puedes eliminar tus juegos"},403)
+            guardar_juegos([j for j in juegos if j["id"]!=int(p[2])])
+            for i in range(int(juego.get("trozos",0) or 0)):
+                try: _blob().del_blob(f"tusminijuegos/archivos/{p[2]}/{i:05d}.txt")
+                except Exception: pass
+            return self._json({"ok":True})
+        with db() as con:
+            r=con.execute("SELECT * FROM juegos WHERE id=?",(int(p[2]),)).fetchone()
+            if not r: return self._json({"error":"no encontrado"},404)
+            if usuario and not es_suyo(dict(r)):
+                return self._json({"error":"solo puedes eliminar tus juegos"},403)
+            con.execute("DELETE FROM juegos WHERE id=?",(int(p[2]),)); con.commit()
+            return self._json({"ok":True})
     def log_message(self,*a): pass
 handler=H
 if __name__=="__main__":

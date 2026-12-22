@@ -57,7 +57,8 @@ async function cargar(){
   <h3>${esc(j.titulo)}</h3><p>${esc(j.descripcion||'')}</p>
   <p>${j.autor_foto?`<img src="${esc(j.autor_foto)}" alt="" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:50%;vertical-align:middle"> `:''}${j.autor?'Por '+esc(j.autor):''}</p>
   ${(j.tiene_archivo||j.archivo)?`<button onclick="jugar(${j.id},this)">▶ Jugar</button>`:''}
-  <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
+  <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button>
+  ${(datosCredencial()&&datosCredencial().name===j.autor)?`<button onclick="eliminar(${j.id})">🗑️ Eliminar</button>`:''}</p></article>`).join('')
   :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
 }
 async function megusta(id,btn){
@@ -77,6 +78,14 @@ async function megusta(id,btn){
  }
  const r=await respuesta.json();
  btn.textContent='❤️ Me gusta · '+r.me_gusta;
+}
+async function eliminar(id){
+ if(!confirm('¿Eliminar este juego?'))return;
+ const cabeceras={};
+ if(googleCredencial)cabeceras.Authorization='Bearer '+googleCredencial;
+ const r=await fetch('/api/juegos/'+id,{method:'DELETE',headers:cabeceras});
+ if(!r.ok){alert('No se pudo eliminar');return;}
+ cargar();
 }
 /* Inicio de sesión con Google: solo hace falta para publicar. El nombre del
    juego sale de la cuenta y lo comprueba el servidor; jugar no pide cuenta. */
@@ -125,7 +134,7 @@ async function iniciarGoogle(){
  google.accounts.id.initialize({client_id:googleClientId,callback:r=>{
   googleCredencial=r.credential;
   sessionStorage.setItem('google_credencial',googleCredencial);
-  pintarSesion();
+  pintarSesion(); cargar();
  }});
  google.accounts.id.renderButton(document.getElementById('google-boton'),
   {theme:'filled_black',size:'large',text:'signin_with',shape:'rectangular'});
