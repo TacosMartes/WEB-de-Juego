@@ -70,7 +70,15 @@ class H(BaseHTTPRequestHandler):
             return self._json({"google_client_id":GOOGLE_CLIENT_ID or None})
         if u.path=="/api/juegos":
             q=parse_qs(u.query).get("q",[""])[0].lower()
-            return self._json([j for j in cargar_juegos() if q in j["titulo"].lower()])
+            # La lista va sin el archivo del juego (puede pesar megas y hacía
+            # lenta la página); el archivo se pide al pulsar «Jugar».
+            return self._json([{**j,"archivo":"","tiene_archivo":bool(j.get("archivo"))}
+                               for j in cargar_juegos() if q in j["titulo"].lower()])
+        partes=u.path.strip("/").split("/")
+        if len(partes)==3 and partes[:2]==["api","juegos"] and partes[2].isdigit():
+            for j in cargar_juegos():
+                if j["id"]==int(partes[2]): return self._json(j)
+            return self._json({"error":"no encontrado"},404)
         f=BASE/("privacidad.html" if u.path=="/privacidad.html" else "index.html"); b=f.read_bytes()
         self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)

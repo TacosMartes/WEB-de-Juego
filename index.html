@@ -56,7 +56,7 @@ async function cargar(){
   <article class="card">${j.portada?`<img src="${esc(j.portada)}">`:''}
   <h3>${esc(j.titulo)}</h3><p>${esc(j.descripcion||'')}</p>
   <p>${j.autor_foto?`<img src="${esc(j.autor_foto)}" alt="" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:50%;vertical-align:middle"> `:''}${j.autor?'Por '+esc(j.autor):''}</p>
-  ${j.archivo?`<button onclick="jugar(${j.id})">▶ Jugar</button>`:''}
+  ${(j.tiene_archivo||j.archivo)?`<button onclick="jugar(${j.id},this)">▶ Jugar</button>`:''}
   <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
   :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
 }
@@ -171,8 +171,14 @@ function atrasConAnimacion(pagina,mostrar){
  pagina.classList.remove('entrando');void pagina.offsetWidth;pagina.classList.add('saliendo');
  setTimeout(fin,340);
 }
-async function jugar(id){
- const j=window._juegos.find(x=>x.id===id); if(!j)return;
+async function jugar(id,btn){
+ let j=window._juegos.find(x=>x.id===id); if(!j)return;
+ if(!j.archivo){ /* el archivo se descarga solo al jugar, no al cargar la página */
+  if(btn){btn.disabled=true;btn.textContent='Cargando juego…';}
+  try{j=await(await fetch('/api/juegos/'+id)).json();}catch(e){}
+  if(btn){btn.disabled=false;btn.textContent='▶ Jugar';}
+  if(!j.archivo)return;
+ }
  let zona=document.getElementById('juego-zona');
  if(!zona){zona=document.createElement('section');zona.id='juego-zona';
   zona.style.cssText='background:#000;border:4px solid #5d275d;padding:1rem';
