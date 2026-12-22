@@ -11,8 +11,9 @@ def db():
       autor TEXT DEFAULT '', autor_foto TEXT DEFAULT '', enlace TEXT DEFAULT '', portada TEXT DEFAULT '', archivo TEXT DEFAULT '', archivo_nombre TEXT DEFAULT '',
       me_gusta INTEGER DEFAULT 0, creado TEXT DEFAULT CURRENT_TIMESTAMP)""")
     cols=[r[1] for r in con.execute("PRAGMA table_info(juegos)")]
-    for c in ("archivo","archivo_nombre","autor_foto"):
+    for c in ("archivo","archivo_nombre","autor_foto","autor_sub"):
         if c not in cols: con.execute(f"ALTER TABLE juegos ADD COLUMN {c} TEXT DEFAULT ''")
+    if "trozos" not in cols: con.execute("ALTER TABLE juegos ADD COLUMN trozos INTEGER DEFAULT 0")
     return con
 
 # Almacenamiento permanente en Vercel Blob si está conectado; si no, SQLite local.
@@ -58,7 +59,7 @@ def usuario_google(cabeceras):
     nombre=(datos.get("name") or "").strip()
     if not nombre: return False
     # Solo se publica el nombre y la foto de la cuenta, nunca el correo.
-    return {"nombre":nombre,"foto":datos.get("picture","")}
+    return {"nombre":nombre,"foto":datos.get("picture",""),"sub":datos.get("sub","")}
 class H(BaseHTTPRequestHandler):
     def _json(self,obj,code=200):
         b=json.dumps(obj,ensure_ascii=False).encode()
@@ -72,12 +73,23 @@ class H(BaseHTTPRequestHandler):
             q=parse_qs(u.query).get("q",[""])[0].lower()
             # La lista va sin el archivo del juego (puede pesar megas y hacía
             # lenta la página); el archivo se pide al pulsar «Jugar».
-            return self._json([{**j,"archivo":"","tiene_archivo":bool(j.get("archivo"))}
+            return self._json([{**j,"archivo":"","autor_sub":"",
+                                "tiene_archivo":bool(j.get("archivo") or j.get("trozos"))}
                                for j in cargar_juegos() if q in j["titulo"].lower()])
         partes=u.path.strip("/").split("/")
         if len(partes)==3 and partes[:2]==["api","juegos"] and partes[2].isdigit():
             for j in cargar_juegos():
-                if j["id"]==int(partes[2]): return self._json(j)
+                if j["id"]==int(partes[2]):
+                    j={**j,"autor_sub":""}
+                    if BLOB_ACTIVO and j.get("trozos"):
+                        # Cada trozo vive en su propio blob: así ninguna subida
+                        # pisa a la anterior (eso corrompía los .sb3 grandes).
+                        trozos=[]
+                        for i in range(int(j["trozos"])):
+                            r=_blob().get_blob(f"tusminijuegos/archivos/{j['id']}/{i:05d}.txt",access="public")
+                            trozos.append(r.body.decode())
+                        j["archivo"]="".join(trozos)
+                    return self._json(j)
             return self._json({"error":"no encontrado"},404)
         f=BASE/("privacidad.html" if u.path=="/privacidad.html" else "index.html"); b=f.read_bytes()
         self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
@@ -91,10 +103,11 @@ class H(BaseHTTPRequestHandler):
         if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="archivo" and partes[2].isdigit():
             d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
             if BLOB_ACTIVO:
-                juegos=cargar_juegos()
-                for j in juegos:
-                    if j["id"]==int(partes[2]): j["archivo"]=j.get("archivo","")+d.get("parte","")
-                guardar_juegos(juegos); return self._json({"ok":True})
+                indice=int(d.get("indice",0))
+                _blob().put_blob(f"tusminijuegos/archivos/{partes[2]}/{indice:05d}.txt",
+                                 d.get("parte","").encode(),access="public",allow_overwrite=True,
+                                 content_type="text/plain",cache_control_max_age=0)
+                return self._json({"ok":True})
             with db() as con:
                 con.execute("UPDATE juegos SET archivo=archivo||? WHERE id=?",(d.get("parte",""),int(partes[2])))
                 con.commit(); return self._json({"ok":True})
@@ -103,18 +116,30 @@ class H(BaseHTTPRequestHandler):
         if not d.get("titulo"): return self._json({"error":"falta el título"},400)
         if BLOB_ACTIVO:
             juegos=cargar_juegos()
-            nuevo={"id":max([j["id"] for j in juegos],default=0)+1,"titulo":d["titulo"],
-                   "descripcion":d.get("descripcion",""),
+            # Republicar el mismo juego (mismo autor y título) lo sustituye,
+            # conservando su id y sus me gusta, en vez de duplicarlo.
+            previo=next((j for j in juegos if usuario and j["titulo"].lower()==d["titulo"].lower()
+                         and ((j.get("autor_sub") and j["autor_sub"]==usuario.get("sub"))
+                              or (not j.get("autor_sub") and j.get("autor")==usuario["nombre"]))),None)
+            nuevo={"id":previo["id"] if previo else max([j["id"] for j in juegos],default=0)+1,
+                   "titulo":d["titulo"],"descripcion":d.get("descripcion",""),
                    "autor":usuario["nombre"] if usuario else d.get("autor",""),
-                   "autor_foto":usuario["foto"] if usuario else "","enlace":"",
+                   "autor_foto":usuario["foto"] if usuario else "",
+                   "autor_sub":usuario.get("sub","") if usuario else "","enlace":"",
                    "portada":d.get("portada",""),"archivo":d.get("archivo",""),
-                   "archivo_nombre":d.get("archivo_nombre",""),"me_gusta":0}
-            juegos.insert(0,nuevo); guardar_juegos(juegos)
+                   "archivo_nombre":d.get("archivo_nombre",""),
+                   "trozos":int(d.get("archivo_trozos",0) or 0),
+                   "me_gusta":previo.get("me_gusta",0) if previo else 0}
+            if previo: juegos[juegos.index(previo)]=nuevo
+            else: juegos.insert(0,nuevo)
+            guardar_juegos(juegos)
             return self._json({"id":nuevo["id"]},201)
         with db() as con:
-            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,autor_foto,enlace,portada,archivo,archivo_nombre) VALUES(?,?,?,?,?,?,?,?)",
+            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,autor_foto,autor_sub,enlace,portada,archivo,archivo_nombre,trozos) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (d["titulo"],d.get("descripcion",""),usuario["nombre"] if usuario else d.get("autor",""),
-                 usuario["foto"] if usuario else "",d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre","")))
+                 usuario["foto"] if usuario else "",usuario.get("sub","") if usuario else "",
+                 d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre",""),
+                 int(d.get("archivo_trozos",0) or 0)))
             con.commit(); return self._json({"id":cur.lastrowid},201)
     def do_PATCH(self):
         if usuario_google(self.headers) is False:

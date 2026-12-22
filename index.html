@@ -146,16 +146,18 @@ document.getElementById('subir').onsubmit=async e=>{
   : await d.archivo.text();
  const enviar=async portada=>{
   const estado=document.getElementById('estado'); estado.textContent='Publicando…';
+  const TAM=1200000;
   const r=await fetch('/api/juegos',{method:'POST',headers:cabecerasPublicar(),
-   body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:'',archivo_nombre:d.archivo.name})});
+   body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:'',archivo_nombre:d.archivo.name,
+    archivo_trozos:Math.ceil(archivoTexto.length/TAM)})});
   if(r.status===401){googleCredencial='';sessionStorage.removeItem('google_credencial');pintarSesion();
    estado.textContent='La sesión de Google ha caducado: inicia sesión otra vez.';return;}
   if(!r.ok){estado.textContent='Error al publicar ('+r.status+')';return;}
-  const {id}=await r.json(); const TAM=1200000;
-  for(let i=0;i<archivoTexto.length;i+=TAM){
+  const {id}=await r.json();
+  for(let i=0,indice=0;i<archivoTexto.length;i+=TAM,indice++){
    estado.textContent='Subiendo archivo… '+Math.round(i/archivoTexto.length*100)+'%';
    const rp=await fetch('/api/juegos/'+id+'/archivo',{method:'POST',headers:cabecerasPublicar(),
-    body:JSON.stringify({parte:archivoTexto.slice(i,i+TAM)})});
+    body:JSON.stringify({parte:archivoTexto.slice(i,i+TAM),indice})});
    if(!rp.ok){estado.textContent='Error al subir el archivo ('+rp.status+')';return;}
   }
   estado.textContent='Publicado ✔'; e.target.reset(); cargar(); document.getElementById('atras').click();};
