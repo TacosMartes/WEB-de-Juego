@@ -10,7 +10,7 @@ input,textarea,button{padding:.7rem;border-radius:.6rem;border:0;font:inherit}
 button{background:#f0b04e;cursor:pointer;font-weight:700}a{color:#f0b04e}</style></head>
 <body><header><h1>🎮 Juegos y proyectos</h1>
 <p>Abierto para todo el mundo: sube tu juego y quedará publicado aquí.</p></header>
-<main><form id="subir"><strong>⬆️ Subir un juego o proyecto</strong>
+<main><div style="display:flex;justify-content:flex-end;margin-bottom:1rem"><button id="abrir" type="button">⬆️ Sube tu juego</button></div><form id="subir" hidden><strong>⬆️ Subir un juego o proyecto</strong>
 <input name="titulo" placeholder="Título" required>
 <input name="autor" placeholder="Tu nombre">
 <textarea name="descripcion" placeholder="Descripción"></textarea>
@@ -44,4 +44,5 @@ document.getElementById('subir').onsubmit=async e=>{
  else enviar('');
 };
 cargar();
+document.getElementById('abrir').onclick=()=>{const f=document.getElementById('subir');f.hidden=!f.hidden;};
 </script></body></html>
