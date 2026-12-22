@@ -40,18 +40,20 @@ a{color:#ffcd75}
 <p>Abierto para todo el mundo: sube tu juego y quedará publicado aquí.</p></header>
 <main><div style="display:flex;justify-content:flex-end;margin-bottom:1rem"><button id="abrir" type="button">⬆️ Sube tu juego</button></div><form id="subir" hidden><strong>⬆️ Subir un juego o proyecto</strong>
 <input name="titulo" placeholder="Título" required>
-<input name="autor" placeholder="Tu nombre">
+<input name="autor" id="autor" placeholder="Tu nombre">
+<div id="cuenta" hidden><div id="google-boton"></div><p id="sesion" style="margin:.2rem 0"></p></div>
 <textarea name="descripcion" placeholder="Descripción"></textarea>
 <label>Archivo del juego (.sb3, .py o .html)<input name="archivo" type="file" accept=".sb3,.py,.html,.htm" required></label>
 <button>Publicar</button><button id="atras" type="button" style="background:#2a2a44;color:#f5f1e8">← Atrás</button><span id="estado"></span></form>
 <div class="grid" id="grid"></div></main>
 <script>
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function cargar(){
  const juegos=await(await fetch('/api/juegos')).json();window._juegos=juegos;
  document.getElementById('grid').innerHTML=juegos.length?juegos.map(j=>`
-  <article class="card">${j.portada?`<img src="${j.portada}">`:''}
-  <h3>${j.titulo}</h3><p>${j.descripcion||''}</p>
-  <p>${j.autor?'Por '+j.autor:''}</p>
+  <article class="card">${j.portada?`<img src="${esc(j.portada)}">`:''}
+  <h3>${esc(j.titulo)}</h3><p>${esc(j.descripcion||'')}</p>
+  <p>${j.autor_foto?`<img src="${esc(j.autor_foto)}" alt="" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:50%;vertical-align:middle"> `:''}${j.autor?'Por '+esc(j.autor):''}</p>
   ${j.archivo?`<button onclick="jugar(${j.id})">▶ Jugar</button>`:''}
   <p><button onclick="megusta(${j.id},this)">❤️ Me gusta · ${j.me_gusta}</button></p></article>`).join('')
   :'<p style="grid-column:1/-1;text-align:center;font-size:clamp(2.4rem,9vw,5rem);font-weight:800;margin:4rem 0">No hay juegos</p>';
@@ -60,20 +62,75 @@ async function megusta(id,btn){
  const r=await(await fetch('/api/juegos/'+id+'/megusta',{method:'PATCH'})).json();
  btn.textContent='❤️ Me gusta · '+r.me_gusta;
 }
+/* Inicio de sesión con Google: solo hace falta para publicar. El nombre del
+   juego sale de la cuenta y lo comprueba el servidor; jugar no pide cuenta. */
+let googleClientId=null,googleCredencial=sessionStorage.getItem('google_credencial')||'';
+function datosCredencial(){
+ try{
+  const p=JSON.parse(atob(googleCredencial.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  if(p.exp*1000<=Date.now())throw 0;
+  return p;
+ }catch(e){googleCredencial='';sessionStorage.removeItem('google_credencial');return null;}
+}
+function pintarSesion(){
+ const datos=googleCredencial?datosCredencial():null;
+ const sesion=document.getElementById('sesion');
+ document.getElementById('google-boton').hidden=!!datos;
+ if(datos){
+  sesion.innerHTML=(datos.picture?`<img src="${esc(datos.picture)}" alt="" referrerpolicy="no-referrer" style="width:28px;height:28px;border-radius:50%;vertical-align:middle"> `:'')
+   +'Publicarás como <strong>'+esc(datos.name||'')+'</strong> '
+   +'<button type="button" id="cerrar-sesion">Cerrar sesión</button>';
+  document.getElementById('cerrar-sesion').onclick=()=>{
+   googleCredencial='';sessionStorage.removeItem('google_credencial');
+   if(window.google)google.accounts.id.disableAutoSelect();
+   pintarSesion();
+  };
+ }else{
+  sesion.textContent='Inicia sesión con Google para publicar: tu juego quedará con el nombre de tu cuenta.';
+ }
+}
+async function iniciarGoogle(){
+ try{googleClientId=(await(await fetch('/api/config')).json()).google_client_id;}catch(e){}
+ if(!googleClientId)return; /* sin configurar: se publica como antes */
+ document.getElementById('autor').hidden=true;
+ document.getElementById('cuenta').hidden=false;
+ pintarSesion();
+ await new Promise((ok,ko)=>{const s=document.createElement('script');
+  s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=ok;s.onerror=ko;
+  document.head.appendChild(s);});
+ google.accounts.id.initialize({client_id:googleClientId,callback:r=>{
+  googleCredencial=r.credential;
+  sessionStorage.setItem('google_credencial',googleCredencial);
+  pintarSesion();
+ }});
+ google.accounts.id.renderButton(document.getElementById('google-boton'),
+  {theme:'filled_black',size:'large',text:'signin_with',shape:'rectangular'});
+}
+function cabecerasPublicar(){
+ const h={'Content-Type':'application/json'};
+ if(googleCredencial)h.Authorization='Bearer '+googleCredencial;
+ return h;
+}
 document.getElementById('subir').onsubmit=async e=>{
  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+ if(googleClientId&&!datosCredencial()){
+  document.getElementById('estado').textContent='Inicia sesión con Google para publicar.';
+  pintarSesion();return;
+ }
  const archivoTexto=/\.sb3$/i.test(d.archivo.name)
   ? await new Promise(ok=>{const l=new FileReader();l.onload=()=>ok(l.result);l.readAsDataURL(d.archivo);})
   : await d.archivo.text();
  const enviar=async portada=>{
   const estado=document.getElementById('estado'); estado.textContent='Publicando…';
-  const r=await fetch('/api/juegos',{method:'POST',headers:{'Content-Type':'application/json'},
+  const r=await fetch('/api/juegos',{method:'POST',headers:cabecerasPublicar(),
    body:JSON.stringify({titulo:d.titulo,autor:d.autor,descripcion:d.descripcion,portada,archivo:'',archivo_nombre:d.archivo.name})});
+  if(r.status===401){googleCredencial='';sessionStorage.removeItem('google_credencial');pintarSesion();
+   estado.textContent='La sesión de Google ha caducado: inicia sesión otra vez.';return;}
   if(!r.ok){estado.textContent='Error al publicar ('+r.status+')';return;}
   const {id}=await r.json(); const TAM=1200000;
   for(let i=0;i<archivoTexto.length;i+=TAM){
    estado.textContent='Subiendo archivo… '+Math.round(i/archivoTexto.length*100)+'%';
-   const rp=await fetch('/api/juegos/'+id+'/archivo',{method:'POST',headers:{'Content-Type':'application/json'},
+   const rp=await fetch('/api/juegos/'+id+'/archivo',{method:'POST',headers:cabecerasPublicar(),
     body:JSON.stringify({parte:archivoTexto.slice(i,i+TAM)})});
    if(!rp.ok){estado.textContent='Error al subir el archivo ('+rp.status+')';return;}
   }
@@ -100,7 +157,7 @@ async function jugar(id){
  document.getElementById('grid').hidden=true;
  document.getElementById('abrir').parentElement.hidden=true;
  zona.hidden=false;zona.classList.remove('entrando');void zona.offsetWidth;zona.classList.add('entrando');
- zona.innerHTML='<h3>'+j.titulo+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
+ zona.innerHTML='<h3>'+esc(j.titulo)+'</h3><div id="juego-salida"></div><p><button id="juego-atras" type="button">← Atrás</button></p>';
  document.getElementById('juego-atras').onclick=()=>atrasConAnimacion(zona,()=>{
    zona.hidden=true; zona.innerHTML='';
    document.querySelector('header').hidden=false;
@@ -149,6 +206,7 @@ async function jugar(id){
  }catch(e){consola.textContent+='\nError: '+e.message;}
 }
 cargar();
+iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
 document.getElementById('abrir').onclick=()=>{const _f=document.getElementById('subir');_f.hidden=false;_f.classList.remove('entrando');void _f.offsetWidth;_f.classList.add('entrando');document.querySelector('header').hidden=true;document.getElementById('grid').hidden=true;document.getElementById('abrir').parentElement.hidden=true;window.scrollTo(0,0);};
 </script></body></html>

@@ -1,17 +1,17 @@
 """Juegos y proyectos: Python + SQLite. Ejecutar: python3 app.py -> http://localhost:8000"""
-import json, os, sqlite3
+import json, os, sqlite3, time, urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 BASE=Path(__file__).parent; DB=Path(os.environ.get("JUEGOS_DB", BASE/"juegos.db"))
 def db():
     con=sqlite3.connect(DB); con.row_factory=sqlite3.Row
     con.execute("""CREATE TABLE IF NOT EXISTS juegos(
       id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, descripcion TEXT DEFAULT '',
-      autor TEXT DEFAULT '', enlace TEXT DEFAULT '', portada TEXT DEFAULT '', archivo TEXT DEFAULT '', archivo_nombre TEXT DEFAULT '',
+      autor TEXT DEFAULT '', autor_foto TEXT DEFAULT '', enlace TEXT DEFAULT '', portada TEXT DEFAULT '', archivo TEXT DEFAULT '', archivo_nombre TEXT DEFAULT '',
       me_gusta INTEGER DEFAULT 0, creado TEXT DEFAULT CURRENT_TIMESTAMP)""")
     cols=[r[1] for r in con.execute("PRAGMA table_info(juegos)")]
-    for c in ("archivo","archivo_nombre"):
+    for c in ("archivo","archivo_nombre","autor_foto"):
         if c not in cols: con.execute(f"ALTER TABLE juegos ADD COLUMN {c} TEXT DEFAULT ''")
     return con
 
@@ -33,6 +33,32 @@ def guardar_juegos(juegos):
     _blob().put_blob("tusminijuegos/juegos.json",json.dumps(juegos,ensure_ascii=False).encode(),
                      access="public",allow_overwrite=True,content_type="application/json",
                      cache_control_max_age=0)
+
+# Inicio de sesión con Google (opcional): si GOOGLE_CLIENT_ID está configurado
+# en Vercel, publicar exige una cuenta de Google y el autor sale de la cuenta,
+# no de lo que escriba la persona. Sin esa variable, la web funciona como antes.
+GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID","").strip()
+def usuario_google(cabeceras):
+    """None = Google no configurado; False = sesión no válida; dict = usuario."""
+    if not GOOGLE_CLIENT_ID: return None
+    auth=cabeceras.get("Authorization","")
+    if not auth.startswith("Bearer "): return False
+    try:
+        url="https://oauth2.googleapis.com/tokeninfo?"+urlencode({"id_token":auth[7:]})
+        with urllib.request.urlopen(url,timeout=10) as r:
+            datos=json.loads(r.read().decode())
+    except Exception:
+        return False
+    if datos.get("aud")!=GOOGLE_CLIENT_ID: return False
+    if datos.get("iss") not in ("accounts.google.com","https://accounts.google.com"): return False
+    try:
+        if int(datos.get("exp",0))<=time.time(): return False
+    except (TypeError,ValueError):
+        return False
+    nombre=(datos.get("name") or "").strip()
+    if not nombre: return False
+    # Solo se publica el nombre y la foto de la cuenta, nunca el correo.
+    return {"nombre":nombre,"foto":datos.get("picture","")}
 class H(BaseHTTPRequestHandler):
     def _json(self,obj,code=200):
         b=json.dumps(obj,ensure_ascii=False).encode()
@@ -40,6 +66,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         u=urlparse(self.path)
+        if u.path=="/api/config":
+            return self._json({"google_client_id":GOOGLE_CLIENT_ID or None})
         if u.path=="/api/juegos":
             q=parse_qs(u.query).get("q",[""])[0].lower()
             return self._json([j for j in cargar_juegos() if q in j["titulo"].lower()])
@@ -48,6 +76,9 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         ruta=urlparse(self.path).path
+        usuario=usuario_google(self.headers)
+        if usuario is False:
+            return self._json({"error":"inicia sesión con Google para publicar"},401)
         partes=ruta.strip("/").split("/")
         if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="archivo" and partes[2].isdigit():
             d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
@@ -65,14 +96,17 @@ class H(BaseHTTPRequestHandler):
         if BLOB_ACTIVO:
             juegos=cargar_juegos()
             nuevo={"id":max([j["id"] for j in juegos],default=0)+1,"titulo":d["titulo"],
-                   "descripcion":d.get("descripcion",""),"autor":d.get("autor",""),"enlace":"",
+                   "descripcion":d.get("descripcion",""),
+                   "autor":usuario["nombre"] if usuario else d.get("autor",""),
+                   "autor_foto":usuario["foto"] if usuario else "","enlace":"",
                    "portada":d.get("portada",""),"archivo":d.get("archivo",""),
                    "archivo_nombre":d.get("archivo_nombre",""),"me_gusta":0}
             juegos.insert(0,nuevo); guardar_juegos(juegos)
             return self._json({"id":nuevo["id"]},201)
         with db() as con:
-            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,enlace,portada,archivo,archivo_nombre) VALUES(?,?,?,?,?,?,?)",
-                (d["titulo"],d.get("descripcion",""),d.get("autor",""),d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre","")))
+            cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,autor_foto,enlace,portada,archivo,archivo_nombre) VALUES(?,?,?,?,?,?,?,?)",
+                (d["titulo"],d.get("descripcion",""),usuario["nombre"] if usuario else d.get("autor",""),
+                 usuario["foto"] if usuario else "",d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre","")))
             con.commit(); return self._json({"id":cur.lastrowid},201)
     def do_PATCH(self):
         p=urlparse(self.path).path.strip("/").split("/")
