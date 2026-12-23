@@ -254,6 +254,7 @@ async function jugar(id,btn){
  zona.innerHTML='<h3>'+esc(j.titulo)+'</h3><div id="juego-salida"></div>'
   +'<p><button type="button" onclick="megusta('+j.id+',this)">❤️ Me gusta · '+(j.me_gusta||0)+'</button> '
   +'<button id="juego-atras" type="button">← Atrás</button> '
+  +'<button id="juego-pausa" type="button">⏸ Pausa</button>'
   +'<button id="juego-pantalla" type="button">⛶ Pantalla completa</button></p>'
   +'<section id="comentarios-zona"><h3>💬 Comentarios</h3><div id="comentarios-lista"></div>'
   +(datosCredencial()
@@ -532,6 +533,19 @@ document.getElementById('editar-form').onsubmit=async e=>{
  estado.textContent='Guardado ✔'; await cargar();
  document.getElementById('editar-atras').click();
 };
+document.addEventListener('click',e=>{
+ if(e.target.id!=='juego-pausa')return;
+ const boton=e.target, sc=window._scratch;
+ const pausado=boton.dataset.pausado==='1';
+ try{
+  if(sc&&sc.vm){
+   if(!pausado){if(sc.vm.runtime&&sc.vm.runtime.pause)sc.vm.runtime.pause();else sc.vm.stopAll();}
+   else{if(sc.vm.runtime&&sc.vm.runtime.resume)sc.vm.runtime.resume();else sc.vm.greenFlag();}
+  }
+ }catch(err){}
+ boton.dataset.pausado=pausado?'0':'1';
+ boton.textContent=pausado?'⏸ Pausa':'▶ Seguir';
+});
 cargar();pintarBotonLogin();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
