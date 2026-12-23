@@ -309,7 +309,7 @@ async function jugar(id,btn){
     const st=sc.storage;
     st.addWebStore([st.AssetType.ImageVector,st.AssetType.ImageBitmap,st.AssetType.Sound],
       a=>'https://assets.scratch.mit.edu/internalapi/asset/'+a.assetId+'.'+a.dataFormat+'/get/');
-    await sc.loadProject(datos); sc.relayout(); adaptarOrientacion(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag(); elegirDispositivo(sc);
+    await sc.loadProject(datos); sc.relayout(); adaptarOrientacion(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag(); vigilarDispositivo(sc);
     salida.querySelector('p').remove();
    }catch(e){salida.innerHTML='<p>Error al cargar el juego de Scratch: '+e.message+'</p>';}
    return;
@@ -562,6 +562,29 @@ function elegirDispositivo(sc){
     setTimeout(()=>sc.vm.postIOData('mouse',{x,y,isDown:false}),120);},120);
   }catch(e){}
  },900);
+}
+/* Si el juego pregunta ordenador o móvil/tablet y se toca la opción
+   que no es tu dispositivo, avisa en vez de entrar. */
+function vigilarDispositivo(sc){
+ const zona=document.getElementById('scratch'); if(!zona)return;
+ zona.addEventListener('pointerdown',e=>{
+  try{
+   const esTactil=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+   const r=zona.getBoundingClientRect();
+   const x=((e.clientX-r.left)/r.width-0.5)*480;
+   const y=(0.5-(e.clientY-r.top)/r.height)*360;
+   const tocado=sc.vm.runtime.targets.find(t=>t.isOriginal&&!t.isStage&&t.visible&&
+    /m[oó]vil|tablet|ordenador|pc/i.test(t.getName?t.getName():t.sprite.name)&&
+    Math.abs(t.x-x)<90&&Math.abs(t.y-y)<60);
+   if(!tocado)return;
+   const nombre=(tocado.getName?tocado.getName():tocado.sprite.name).toLowerCase();
+   const esMovil=/m[oó]vil|tablet/.test(nombre);
+   if(esMovil&&!esTactil){e.preventDefault();e.stopPropagation();
+    alert('Tú no estás en móvil o tablet');}
+   if(!esMovil&&esTactil){e.preventDefault();e.stopPropagation();
+    alert('Tú no estás en ordenador');}
+  }catch(err){}
+ },true);
 }
 cargar();pintarBotonLogin();
 iniciarGoogle();
