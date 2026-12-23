@@ -15,6 +15,7 @@ def db():
         if c not in cols: con.execute(f"ALTER TABLE juegos ADD COLUMN {c} TEXT DEFAULT ''")
     if "trozos" not in cols: con.execute("ALTER TABLE juegos ADD COLUMN trozos INTEGER DEFAULT 0")
     con.execute("CREATE TABLE IF NOT EXISTS usuarios(sub TEXT PRIMARY KEY, nombre_usuario TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS comentarios(id INTEGER PRIMARY KEY AUTOINCREMENT, juego_id INTEGER, autor TEXT, texto TEXT, creado TEXT DEFAULT CURRENT_TIMESTAMP)")
     return con
 
 # Almacenamiento permanente en Vercel Blob si está conectado; si no, SQLite local.
@@ -97,10 +98,18 @@ class H(BaseHTTPRequestHandler):
             q=parse_qs(u.query).get("q",[""])[0].lower()
             # La lista va sin el archivo del juego (puede pesar megas y hacía
             # lenta la página); el archivo se pide al pulsar «Jugar».
-            return self._json([{**j,"archivo":"","autor_sub":"",
+            return self._json([{**j,"archivo":"","autor_sub":"","comentarios":[],
+                                "num_comentarios":len(j.get("comentarios",[])),
                                 "tiene_archivo":bool(j.get("archivo") or j.get("trozos"))}
                                for j in cargar_juegos() if q in j["titulo"].lower()])
         partes=u.path.strip("/").split("/")
+        if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="comentarios" and partes[2].isdigit():
+            if BLOB_ACTIVO:
+                juego=next((j for j in cargar_juegos() if j["id"]==int(partes[2])),None)
+                return self._json(juego.get("comentarios",[]) if juego else [])
+            with db() as con:
+                return self._json([dict(r) for r in con.execute(
+                    "SELECT autor,texto,creado FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))])
         if len(partes)==3 and partes[:2]==["api","juegos"] and partes[2].isdigit():
             for j in cargar_juegos():
                 if j["id"]==int(partes[2]):
@@ -135,6 +144,27 @@ class H(BaseHTTPRequestHandler):
             with db() as con:
                 con.execute("UPDATE juegos SET archivo=archivo||? WHERE id=?",(d.get("parte",""),int(partes[2])))
                 con.commit(); return self._json({"ok":True})
+        if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="comentarios" and partes[2].isdigit():
+            if not usuario:
+                return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
+            d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            texto=(d.get("texto") or "").strip()
+            if not texto: return self._json({"error":"Escribe un comentario"},400)
+            if len(texto)>500: return self._json({"error":"El comentario es demasiado largo"},400)
+            autor=cargar_usuarios().get(usuario["sub"]) or usuario["nombre"]
+            comentario={"autor":autor,"texto":texto}
+            if BLOB_ACTIVO:
+                juegos=cargar_juegos()
+                juego=next((j for j in juegos if j["id"]==int(partes[2])),None)
+                if not juego: return self._json({"error":"no encontrado"},404)
+                juego.setdefault("comentarios",[]).append(comentario)
+                guardar_juegos(juegos)
+                return self._json(juego["comentarios"],201)
+            with db() as con:
+                con.execute("INSERT INTO comentarios(juego_id,autor,texto) VALUES(?,?,?)",
+                            (int(partes[2]),autor,texto)); con.commit()
+                return self._json([dict(r) for r in con.execute(
+                    "SELECT autor,texto,creado FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))],201)
         if ruta!="/api/juegos": return self._json({"error":"no encontrado"},404)
         d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if not d.get("titulo"): return self._json({"error":"falta el título"},400)

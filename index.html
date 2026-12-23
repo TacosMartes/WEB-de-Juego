@@ -236,7 +236,13 @@ async function jugar(id,btn){
  zona.innerHTML='<h3>'+esc(j.titulo)+'</h3><div id="juego-salida"></div>'
   +'<p><button type="button" onclick="megusta('+j.id+',this)">❤️ Me gusta · '+(j.me_gusta||0)+'</button> '
   +'<button id="juego-atras" type="button">← Atrás</button> '
-  +'<button id="juego-pantalla" type="button">⛶ Pantalla completa</button></p>';
+  +'<button id="juego-pantalla" type="button">⛶ Pantalla completa</button></p>'
+  +'<section id="comentarios-zona"><h3>💬 Comentarios</h3><div id="comentarios-lista"></div>'
+  +(datosCredencial()
+    ?'<p><input id="comentario-texto" maxlength="500" placeholder="Escribe un comentario" style="width:min(480px,80%)"> '
+     +'<button id="comentario-enviar" type="button">Comentar</button></p>'
+    :'<p>Tienes que tener cuenta iniciada para poder usar esta función</p>')
+  +'</section>';
  document.getElementById('juego-atras').onclick=()=>atrasConAnimacion(zona,()=>{
    zona.hidden=true; zona.innerHTML='';
    document.querySelector('header').hidden=false;
@@ -254,6 +260,16 @@ async function jugar(id,btn){
      else{throw new Error('sin pantalla completa');}
    }catch(e){juego.classList.toggle('pantalla-completa');}
    setTimeout(()=>window.dispatchEvent(new Event('resize')),350);
+ };
+ cargarComentarios(j.id);
+ const enviar=document.getElementById('comentario-enviar');
+ if(enviar)enviar.onclick=async()=>{
+  const texto=document.getElementById('comentario-texto').value.trim(); if(!texto)return;
+  const r=await fetch('/api/juegos/'+j.id+'/comentarios',{method:'POST',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+googleCredencial},
+   body:JSON.stringify({texto})});
+  if(r.ok){document.getElementById('comentario-texto').value='';cargarComentarios(j.id);}
+  else alert('Tienes que tener cuenta iniciada para poder usar esta función');
  };
  zona.scrollIntoView({behavior:'smooth'});
  const salida=document.getElementById('juego-salida');
@@ -415,6 +431,15 @@ document.getElementById('mis-juegos-atras').onclick=()=>{
  const z=document.getElementById('mis-juegos-zona');
  atrasConAnimacion(z,()=>{z.hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
 };
+async function cargarComentarios(id){
+ try{
+  const lista=await(await fetch('/api/juegos/'+id+'/comentarios')).json();
+  const zona=document.getElementById('comentarios-lista'); if(!zona)return;
+  zona.innerHTML=lista.length?lista.map(c=>
+   `<p style="background:#1c1c30;border:3px solid #000;padding:.6rem"><strong>${esc(c.autor)}</strong>: ${esc(c.texto)}</p>`).join('')
+   :'<p>Todavía no hay comentarios. ¡Escribe el primero!</p>';
+ }catch(e){}
+}
 cargar();pintarBotonLogin();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
