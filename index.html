@@ -452,15 +452,7 @@ async function cargarComentarios(id){
  try{
   const lista=await(await fetch('/api/juegos/'+id+'/comentarios',
    {cache:'no-store',headers:googleCredencial?{Authorization:'Bearer '+googleCredencial}:{}})).json();
-  pintarComentarios(id,lista);return;
-  const zona=document.getElementById('comentarios-lista'); if(!zona)return;
-  const zona=document.getElementById('comentarios-lista'); if(!zona)return;
-  zona.innerHTML=lista.length?lista.map(c=>
-   `<p style="background:#1c1c30;border:3px solid #000;padding:.6rem"><strong>${esc(c.autor)}</strong>: ${esc(c.texto)}`
-   +(c.es_mio?` <button onclick="editarComentario(${id},${c.id})">✏️ Editar</button>`
-             +` <button onclick="eliminarComentario(${id},${c.id})">🗑️ Eliminar</button>`:'')
-   +'</p>').join('')
-   :'<p>Todavía no hay comentarios. ¡Escribe el primero!</p>';
+  pintarComentarios(id,lista);
  }catch(e){}
 }
 /* Precargar el reproductor de Scratch en segundo plano para que
