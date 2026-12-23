@@ -28,3 +28,4 @@ Para activarlo: en Google Cloud Console crea un cliente OAuth 2.0 de tipo
 web (por ejemplo `https://web-de-juego-nine.vercel.app` y, para probar en
 local, `http://localhost:8000`), copia el ID de cliente y ponlo en Vercel
 como variable de entorno `GOOGLE_CLIENT_ID`. Después vuelve a desplegar.
+
