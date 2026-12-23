@@ -358,7 +358,16 @@ function cerrarCuentaZona(){
  atrasConAnimacion(z,()=>{z.hidden=true;document.querySelector('header').hidden=false;
  document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
 }
-document.getElementById('cuenta-atras').onclick=cerrarCuentaZona;
+document.getElementById('cuenta-atras').onclick=async()=>{
+ const nombre=document.getElementById('nombre-usuario').value.trim();
+ if(nombre){
+  await fetch('/api/cuenta',{method:'PATCH',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+googleCredencial},
+   body:JSON.stringify({nombre_usuario:nombre})}).catch(()=>{});
+  pintarBotonLogin();cargar();
+ }
+ cerrarCuentaZona();
+};
 document.getElementById('cuenta-cerrar').onclick=()=>{
  googleCredencial='';sessionStorage.removeItem('google_credencial');
  if(window.google)google.accounts.id.disableAutoSelect();
