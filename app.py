@@ -16,6 +16,8 @@ def db():
     if "trozos" not in cols: con.execute("ALTER TABLE juegos ADD COLUMN trozos INTEGER DEFAULT 0")
     con.execute("CREATE TABLE IF NOT EXISTS usuarios(sub TEXT PRIMARY KEY, nombre_usuario TEXT)")
     con.execute("CREATE TABLE IF NOT EXISTS comentarios(id INTEGER PRIMARY KEY AUTOINCREMENT, juego_id INTEGER, autor TEXT, texto TEXT, creado TEXT DEFAULT CURRENT_TIMESTAMP)")
+    ccols=[r[1] for r in con.execute("PRAGMA table_info(comentarios)")]
+    if "autor_sub" not in ccols: con.execute("ALTER TABLE comentarios ADD COLUMN autor_sub TEXT DEFAULT ''")
     return con
 
 # Almacenamiento permanente en Vercel Blob si está conectado; si no, SQLite local.
@@ -104,12 +106,17 @@ class H(BaseHTTPRequestHandler):
                                for j in cargar_juegos() if q in j["titulo"].lower()])
         partes=u.path.strip("/").split("/")
         if len(partes)==4 and partes[:2]==["api","juegos"] and partes[3]=="comentarios" and partes[2].isdigit():
+            usuario=usuario_google(self.headers)
+            sub=usuario.get("sub") if usuario else None
             if BLOB_ACTIVO:
                 juego=next((j for j in cargar_juegos() if j["id"]==int(partes[2])),None)
-                return self._json(juego.get("comentarios",[]) if juego else [])
+                return self._json([{"id":c.get("id"),"autor":c["autor"],"texto":c["texto"],
+                                    "es_mio":bool(sub and c.get("autor_sub")==sub)}
+                                   for c in (juego.get("comentarios",[]) if juego else [])])
             with db() as con:
-                return self._json([dict(r) for r in con.execute(
-                    "SELECT autor,texto,creado FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))])
+                return self._json([{**dict(r),"es_mio":bool(sub and r["autor_sub"]==sub)}
+                                   for r in con.execute(
+                    "SELECT id,autor,texto,creado,autor_sub FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))])
         if len(partes)==3 and partes[:2]==["api","juegos"] and partes[2].isdigit():
             for j in cargar_juegos():
                 if j["id"]==int(partes[2]):
@@ -152,19 +159,23 @@ class H(BaseHTTPRequestHandler):
             if not texto: return self._json({"error":"Escribe un comentario"},400)
             if len(texto)>500: return self._json({"error":"El comentario es demasiado largo"},400)
             autor=cargar_usuarios().get(usuario["sub"]) or usuario["nombre"]
-            comentario={"autor":autor,"texto":texto}
+            comentario={"autor":autor,"texto":texto,"autor_sub":usuario.get("sub","")}
             if BLOB_ACTIVO:
                 juegos=cargar_juegos()
                 juego=next((j for j in juegos if j["id"]==int(partes[2])),None)
                 if not juego: return self._json({"error":"no encontrado"},404)
+                comentario["id"]=max([c.get("id",0) for c in juego.get("comentarios",[])],default=0)+1
                 juego.setdefault("comentarios",[]).append(comentario)
                 guardar_juegos(juegos)
-                return self._json(juego["comentarios"],201)
+                return self._json([{"id":c.get("id"),"autor":c["autor"],"texto":c["texto"],
+                                    "es_mio":c.get("autor_sub")==usuario.get("sub")}
+                                   for c in juego["comentarios"]],201)
             with db() as con:
-                con.execute("INSERT INTO comentarios(juego_id,autor,texto) VALUES(?,?,?)",
-                            (int(partes[2]),autor,texto)); con.commit()
-                return self._json([dict(r) for r in con.execute(
-                    "SELECT autor,texto,creado FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))],201)
+                con.execute("INSERT INTO comentarios(juego_id,autor,texto,autor_sub) VALUES(?,?,?,?)",
+                            (int(partes[2]),autor,texto,usuario.get("sub",""))); con.commit()
+                return self._json([{**dict(r),"es_mio":r["autor_sub"]==usuario.get("sub")}
+                                   for r in con.execute(
+                    "SELECT id,autor,texto,creado,autor_sub FROM comentarios WHERE juego_id=? ORDER BY id",(int(partes[2]),))],201)
         if ruta!="/api/juegos": return self._json({"error":"no encontrado"},404)
         d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if not d.get("titulo"): return self._json({"error":"falta el título"},400)
@@ -216,9 +227,33 @@ class H(BaseHTTPRequestHandler):
                 with db() as con:
                     con.execute("UPDATE juegos SET autor=? WHERE autor_sub=?",(nombre,usuario["sub"])); con.commit()
             return self._json({"nombre_usuario":nombre})
-        if usuario_google(self.headers) is False:
+        usuario=usuario_google(self.headers)
+        if usuario is False:
             return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
         p=urlparse(self.path).path.strip("/").split("/")
+        if len(p)==5 and p[:2]==["api","juegos"] and p[3]=="comentarios" and p[2].isdigit() and p[4].isdigit():
+            if not usuario: return self._json({"error":"inicia sesión"},401)
+            d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            texto=(d.get("texto") or "").strip()
+            if not texto or len(texto)>500: return self._json({"error":"texto no válido"},400)
+            if BLOB_ACTIVO:
+                juegos=cargar_juegos()
+                juego=next((j for j in juegos if j["id"]==int(p[2])),None)
+                comentario=next((c for c in (juego.get("comentarios",[]) if juego else [])
+                                 if c.get("id")==int(p[4])),None)
+                if not comentario: return self._json({"error":"no encontrado"},404)
+                if comentario.get("autor_sub")!=usuario.get("sub"):
+                    return self._json({"error":"solo puedes editar tus comentarios"},403)
+                comentario["texto"]=texto; guardar_juegos(juegos)
+                return self._json({"ok":True})
+            with db() as con:
+                r=con.execute("SELECT autor_sub FROM comentarios WHERE id=? AND juego_id=?",
+                              (int(p[4]),int(p[2]))).fetchone()
+                if not r: return self._json({"error":"no encontrado"},404)
+                if r["autor_sub"]!=usuario.get("sub"):
+                    return self._json({"error":"solo puedes editar tus comentarios"},403)
+                con.execute("UPDATE comentarios SET texto=? WHERE id=?",(texto,int(p[4]))); con.commit()
+                return self._json({"ok":True})
         if len(p)==4 and p[:2]==["api","juegos"] and p[3]=="megusta" and p[2].isdigit():
             if BLOB_ACTIVO:
                 juegos=cargar_juegos(); total=0
@@ -235,6 +270,26 @@ class H(BaseHTTPRequestHandler):
         if usuario is False:
             return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
         p=urlparse(self.path).path.strip("/").split("/")
+        if len(p)==5 and p[:2]==["api","juegos"] and p[3]=="comentarios" and p[2].isdigit() and p[4].isdigit():
+            if not usuario: return self._json({"error":"inicia sesión"},401)
+            if BLOB_ACTIVO:
+                juegos=cargar_juegos()
+                juego=next((j for j in juegos if j["id"]==int(p[2])),None)
+                comentario=next((c for c in (juego.get("comentarios",[]) if juego else [])
+                                 if c.get("id")==int(p[4])),None)
+                if not comentario: return self._json({"error":"no encontrado"},404)
+                if comentario.get("autor_sub")!=usuario.get("sub"):
+                    return self._json({"error":"solo puedes eliminar tus comentarios"},403)
+                juego["comentarios"]=[c for c in juego["comentarios"] if c.get("id")!=int(p[4])]
+                guardar_juegos(juegos); return self._json({"ok":True})
+            with db() as con:
+                r=con.execute("SELECT autor_sub FROM comentarios WHERE id=? AND juego_id=?",
+                              (int(p[4]),int(p[2]))).fetchone()
+                if not r: return self._json({"error":"no encontrado"},404)
+                if r["autor_sub"]!=usuario.get("sub"):
+                    return self._json({"error":"solo puedes eliminar tus comentarios"},403)
+                con.execute("DELETE FROM comentarios WHERE id=?",(int(p[4]),)); con.commit()
+                return self._json({"ok":True})
         if len(p)!=3 or p[:2]!=["api","juegos"] or not p[2].isdigit():
             return self._json({"error":"no encontrado"},404)
         def es_suyo(j):
