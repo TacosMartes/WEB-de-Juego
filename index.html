@@ -309,7 +309,7 @@ async function jugar(id,btn){
     const st=sc.storage;
     st.addWebStore([st.AssetType.ImageVector,st.AssetType.ImageBitmap,st.AssetType.Sound],
       a=>'https://assets.scratch.mit.edu/internalapi/asset/'+a.assetId+'.'+a.dataFormat+'/get/');
-    await sc.loadProject(datos); sc.relayout(); adaptarOrientacion(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag();
+    await sc.loadProject(datos); sc.relayout(); adaptarOrientacion(); requestAnimationFrame(()=>sc.relayout()); sc.greenFlag(); elegirDispositivo(sc);
     salida.querySelector('p').remove();
    }catch(e){salida.innerHTML='<p>Error al cargar el juego de Scratch: '+e.message+'</p>';}
    return;
@@ -546,6 +546,23 @@ document.addEventListener('click',e=>{
  boton.dataset.pausado=pausado?'0':'1';
  boton.textContent=pausado?'⏸ Pausa':'▶ Seguir';
 });
+/* Si el juego pregunta ordenador o móvil/tablet, la web detecta el
+   dispositivo y elige sola, sin que haya que tocar el botón. */
+function elegirDispositivo(sc){
+ setTimeout(()=>{
+  try{
+   const esTactil=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+   const runtime=sc.vm.runtime;
+   const objetivo=runtime.targets.find(t=>t.isOriginal&&!t.isStage&&
+    (esTactil?/m[oó]vil|tablet/i:/ordenador|pc/i).test(t.getName?t.getName():t.sprite.name));
+   if(!objetivo)return;
+   const x=objetivo.x,y=objetivo.y;
+   sc.vm.postIOData('mouse',{x,y,isDown:false});
+   setTimeout(()=>{sc.vm.postIOData('mouse',{x,y,isDown:true});
+    setTimeout(()=>sc.vm.postIOData('mouse',{x,y,isDown:false}),120);},120);
+  }catch(e){}
+ },900);
+}
 cargar();pintarBotonLogin();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
