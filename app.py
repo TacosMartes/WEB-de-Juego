@@ -260,6 +260,33 @@ class H(BaseHTTPRequestHandler):
                 return self._json([{**dict(r),"es_mio":r["autor_sub"]==usuario.get("sub")}
                                    for r in con.execute(
                     "SELECT id,autor,texto,creado,autor_sub FROM comentarios WHERE juego_id=? ORDER BY id",(int(p[2]),))])
+        if len(p)==3 and p[:2]==["api","juegos"] and p[2].isdigit():
+            if not usuario: return self._json({"error":"inicia sesión"},401)
+            d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            def es_suyo(j):
+                return (j.get("autor_sub") and j["autor_sub"]==usuario.get("sub")) or \
+                       (not j.get("autor_sub") and j.get("autor")==usuario["nombre"])
+            if BLOB_ACTIVO:
+                juegos=cargar_juegos()
+                juego=next((j for j in juegos if j["id"]==int(p[2])),None)
+                if not juego: return self._json({"error":"no encontrado"},404)
+                if not es_suyo(juego): return self._json({"error":"solo puedes editar tus juegos"},403)
+                if d.get("titulo"): juego["titulo"]=d["titulo"]
+                juego["descripcion"]=d.get("descripcion","")
+                if d.get("archivo_nombre"):
+                    juego["archivo_nombre"]=d["archivo_nombre"]
+                    juego["trozos"]=int(d.get("archivo_trozos",0) or 0); juego["archivo"]=""
+                guardar_juegos(juegos); return self._json({"ok":True,"id":juego["id"]})
+            with db() as con:
+                r=con.execute("SELECT * FROM juegos WHERE id=?",(int(p[2]),)).fetchone()
+                if not r: return self._json({"error":"no encontrado"},404)
+                if not es_suyo(dict(r)): return self._json({"error":"solo puedes editar tus juegos"},403)
+                con.execute("UPDATE juegos SET titulo=?,descripcion=? WHERE id=?",
+                            (d.get("titulo") or r["titulo"],d.get("descripcion",""),int(p[2])))
+                if d.get("archivo_nombre"):
+                    con.execute("UPDATE juegos SET archivo='',archivo_nombre=?,trozos=? WHERE id=?",
+                                (d["archivo_nombre"],int(d.get("archivo_trozos",0) or 0),int(p[2])))
+                con.commit(); return self._json({"ok":True,"id":int(p[2])})
         if len(p)==4 and p[:2]==["api","juegos"] and p[3]=="megusta" and p[2].isdigit():
             if BLOB_ACTIVO:
                 juegos=cargar_juegos(); total=0
