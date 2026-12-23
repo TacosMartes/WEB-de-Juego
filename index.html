@@ -583,9 +583,7 @@ function vigilarDispositivo(sc){
               :(!esMovil&&esTactil?'Tú no estás en ordenador, ¿seguro que quieres continuar?':'');
    if(aviso){e.preventDefault();e.stopPropagation();
     if(confirm(aviso)){
-     sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:false});
-     setTimeout(()=>{sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:true});
-      setTimeout(()=>sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:false}),120);},120);
+     sc.vm.runtime.startHats('event_whenthisspriteclicked',null,tocado);
     }}
   }catch(err){}
  },true);
