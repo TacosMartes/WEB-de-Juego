@@ -14,6 +14,7 @@ def db():
     for c in ("archivo","archivo_nombre","autor_foto","autor_sub"):
         if c not in cols: con.execute(f"ALTER TABLE juegos ADD COLUMN {c} TEXT DEFAULT ''")
     if "trozos" not in cols: con.execute("ALTER TABLE juegos ADD COLUMN trozos INTEGER DEFAULT 0")
+    con.execute("CREATE TABLE IF NOT EXISTS usuarios(sub TEXT PRIMARY KEY, nombre_usuario TEXT)")
     return con
 
 # Almacenamiento permanente en Vercel Blob si está conectado; si no, SQLite local.
@@ -30,6 +31,24 @@ def cargar_juegos():
         return json.loads(r.body.decode())
     except Exception:
         return []
+def cargar_usuarios():
+    if not BLOB_ACTIVO:
+        with db() as con:
+            return {r["sub"]:r["nombre_usuario"] for r in con.execute("SELECT * FROM usuarios")}
+    try:
+        r=_blob().get_blob("tusminijuegos/usuarios.json",access="public")
+        return json.loads(r.body.decode())
+    except Exception:
+        return {}
+def guardar_usuarios(usuarios):
+    if BLOB_ACTIVO:
+        _blob().put_blob("tusminijuegos/usuarios.json",json.dumps(usuarios,ensure_ascii=False).encode(),
+                         access="public",allow_overwrite=True,content_type="application/json",cache_control_max_age=0)
+    else:
+        with db() as con:
+            for sub,nombre in usuarios.items():
+                con.execute("INSERT INTO usuarios(sub,nombre_usuario) VALUES(?,?) ON CONFLICT(sub) DO UPDATE SET nombre_usuario=excluded.nombre_usuario",(sub,nombre))
+            con.commit()
 def guardar_juegos(juegos):
     _blob().put_blob("tusminijuegos/juegos.json",json.dumps(juegos,ensure_ascii=False).encode(),
                      access="public",allow_overwrite=True,content_type="application/json",
@@ -67,6 +86,11 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         u=urlparse(self.path)
+        if u.path=="/api/cuenta":
+            usuario=usuario_google(self.headers)
+            if not usuario: return self._json({"error":"inicia sesión con Google"},401)
+            return self._json({"nombre":usuario["nombre"],"foto":usuario["foto"],
+                               "nombre_usuario":cargar_usuarios().get(usuario["sub"],"")})
         if u.path=="/api/config":
             return self._json({"google_client_id":GOOGLE_CLIENT_ID or None})
         if u.path=="/api/juegos":
@@ -123,7 +147,7 @@ class H(BaseHTTPRequestHandler):
                               or (not j.get("autor_sub") and j.get("autor")==usuario["nombre"]))),None)
             nuevo={"id":previo["id"] if previo else max([j["id"] for j in juegos],default=0)+1,
                    "titulo":d["titulo"],"descripcion":d.get("descripcion",""),
-                   "autor":usuario["nombre"] if usuario else d.get("autor",""),
+                   "autor":(cargar_usuarios().get(usuario["sub"]) or usuario["nombre"]) if usuario else d.get("autor",""),
                    "autor_foto":usuario["foto"] if usuario else "",
                    "autor_sub":usuario.get("sub","") if usuario else "","enlace":"",
                    "portada":d.get("portada",""),"archivo":d.get("archivo",""),
@@ -136,12 +160,32 @@ class H(BaseHTTPRequestHandler):
             return self._json({"id":nuevo["id"]},201)
         with db() as con:
             cur=con.execute("INSERT INTO juegos(titulo,descripcion,autor,autor_foto,autor_sub,enlace,portada,archivo,archivo_nombre,trozos) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (d["titulo"],d.get("descripcion",""),usuario["nombre"] if usuario else d.get("autor",""),
+                (d["titulo"],d.get("descripcion",""),(cargar_usuarios().get(usuario["sub"]) or usuario["nombre"]) if usuario else d.get("autor",""),
                  usuario["foto"] if usuario else "",usuario.get("sub","") if usuario else "",
                  d.get("enlace",""),d.get("portada",""),d.get("archivo",""),d.get("archivo_nombre",""),
                  int(d.get("archivo_trozos",0) or 0)))
             con.commit(); return self._json({"id":cur.lastrowid},201)
     def do_PATCH(self):
+        if urlparse(self.path).path=="/api/cuenta":
+            usuario=usuario_google(self.headers)
+            if not usuario: return self._json({"error":"inicia sesión con Google"},401)
+            d=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
+            nombre=(d.get("nombre_usuario") or "").strip()
+            if not 2<=len(nombre)<=30:
+                return self._json({"error":"El nombre de usuario debe tener entre 2 y 30 caracteres"},400)
+            usuarios=cargar_usuarios()
+            if any(s!=usuario["sub"] and n.lower()==nombre.lower() for s,n in usuarios.items()):
+                return self._json({"error":"Ese nombre de usuario ya está en uso"},409)
+            usuarios[usuario["sub"]]=nombre; guardar_usuarios(usuarios)
+            if BLOB_ACTIVO:
+                juegos=cargar_juegos()
+                for j in juegos:
+                    if j.get("autor_sub")==usuario["sub"]: j["autor"]=nombre
+                guardar_juegos(juegos)
+            else:
+                with db() as con:
+                    con.execute("UPDATE juegos SET autor=? WHERE autor_sub=?",(nombre,usuario["sub"])); con.commit()
+            return self._json({"nombre_usuario":nombre})
         if usuario_google(self.headers) is False:
             return self._json({"error":"Tienes que tener cuenta iniciada para poder usar esta función"},401)
         p=urlparse(self.path).path.strip("/").split("/")
