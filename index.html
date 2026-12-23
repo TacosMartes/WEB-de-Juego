@@ -86,6 +86,7 @@ a{color:#ffcd75}
 <textarea id="editar-descripcion" placeholder="Descripción"></textarea>
 <label>Archivo del juego (.sb3, .py o .html) — déjalo vacío para no cambiarlo
 <input id="editar-archivo" type="file" accept=".sb3,.py,.html,.htm"></label>
+<p id="editar-archivo-actual" style="margin:0"></p>
 <button type="submit">Guardar cambios</button>
 <button id="editar-atras" type="button">← Atrás</button><span id="editar-estado"></span>
 </form></section>
@@ -492,6 +493,8 @@ function editarJuego(id){
  document.getElementById('editar-titulo').value=j.titulo;
  document.getElementById('editar-descripcion').value=j.descripcion||'';
  document.getElementById('editar-archivo').value='';
+ document.getElementById('editar-archivo-actual').textContent=
+  j.archivo_nombre?('📁 Archivo actual: '+j.archivo_nombre):'';
  document.getElementById('editar-estado').textContent='';
  document.getElementById('mis-juegos-zona').hidden=true;
  const z=document.getElementById('editar-zona');
