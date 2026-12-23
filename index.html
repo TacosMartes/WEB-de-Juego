@@ -221,7 +221,14 @@ async function jugar(id,btn){
  let j=window._juegos.find(x=>x.id===id); if(!j)return;
  if(!j.archivo){ /* el archivo se descarga solo al jugar, no al cargar la página */
   if(btn){btn.disabled=true;btn.textContent='Cargando juego…';}
-  try{j=await(await fetch('/api/juegos/'+id)).json();}catch(e){}
+  try{
+   const url='/api/juegos/'+id;
+   let respuesta=null;
+   if(window.caches){const cache=await caches.open('tusminijuegos-juegos');respuesta=await cache.match(url);
+    if(!respuesta){respuesta=await fetch(url);cache.put(url,respuesta.clone());}}
+   else respuesta=await fetch(url);
+   j=await respuesta.json();
+  }catch(e){}
   if(btn){btn.disabled=false;btn.textContent='▶ Jugar';}
   if(!j.archivo)return;
  }
@@ -440,6 +447,13 @@ async function cargarComentarios(id){
    :'<p>Todavía no hay comentarios. ¡Escribe el primero!</p>';
  }catch(e){}
 }
+/* Precargar el reproductor de Scratch en segundo plano para que
+   al pulsar Jugar no haya que esperar a descargarlo. */
+addEventListener('load',()=>setTimeout(()=>{
+ if(!window.Scaffolding){const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@turbowarp/scaffolding@0.4.0/dist/scaffolding-with-music.js';
+  document.head.appendChild(s);}
+},1500));
 cargar();pintarBotonLogin();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
