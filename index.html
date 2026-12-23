@@ -462,6 +462,19 @@ addEventListener('load',()=>setTimeout(()=>{
   s.src='https://cdn.jsdelivr.net/npm/@turbowarp/scaffolding@0.4.0/dist/scaffolding-with-music.js';
   document.head.appendChild(s);}
 },1500));
+async function editarComentario(juegoId,comentarioId){
+ const texto=prompt('Edita tu comentario:'); if(!texto)return;
+ const r=await fetch('/api/juegos/'+juegoId+'/comentarios/'+comentarioId,{method:'PATCH',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+googleCredencial},
+  body:JSON.stringify({texto})});
+ if(r.ok)cargarComentarios(juegoId); else alert('No se pudo editar');
+}
+async function eliminarComentario(juegoId,comentarioId){
+ if(!confirm('¿Eliminar tu comentario?'))return;
+ const r=await fetch('/api/juegos/'+juegoId+'/comentarios/'+comentarioId,{method:'DELETE',
+  headers:{Authorization:'Bearer '+googleCredencial}});
+ if(r.ok)cargarComentarios(juegoId); else alert('No se pudo eliminar');
+}
 cargar();pintarBotonLogin();
 iniciarGoogle();
 document.getElementById('atras').onclick=()=>atrasConAnimacion(document.getElementById('subir'),()=>{document.getElementById('subir').hidden=true;document.querySelector('header').hidden=false;document.getElementById('grid').hidden=false;document.getElementById('abrir').parentElement.hidden=false;window.scrollTo(0,0);});
