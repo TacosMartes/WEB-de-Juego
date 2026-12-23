@@ -247,7 +247,7 @@ async function jugar(id,btn){
   +'<section id="comentarios-zona"><h3>💬 Comentarios</h3><div id="comentarios-lista"></div>'
   +(datosCredencial()
     ?'<p><input id="comentario-texto" maxlength="500" placeholder="Escribe un comentario" style="width:min(480px,80%)"> '
-     +'<button id="comentario-enviar" type="button">Comentar</button></p>'
+     +'<button id="comentario-enviar" type="button">Enviar</button></p>'
     :'<p>Tienes que tener cuenta iniciada para poder usar esta función</p>')
   +'</section>';
  document.getElementById('juego-atras').onclick=()=>atrasConAnimacion(zona,()=>{
