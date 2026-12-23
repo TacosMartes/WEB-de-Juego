@@ -52,6 +52,10 @@ def guardar_usuarios(usuarios):
             for sub,nombre in usuarios.items():
                 con.execute("INSERT INTO usuarios(sub,nombre_usuario) VALUES(?,?) ON CONFLICT(sub) DO UPDATE SET nombre_usuario=excluded.nombre_usuario",(sub,nombre))
             con.commit()
+def lista_comentarios(juego,sub):
+    return [{"id":c.get("id"),"autor":c["autor"],"texto":c["texto"],
+             "es_mio":bool(sub and c.get("autor_sub")==sub)}
+            for c in (juego.get("comentarios",[]) if juego else [])]
 def guardar_juegos(juegos):
     _blob().put_blob("tusminijuegos/juegos.json",json.dumps(juegos,ensure_ascii=False).encode(),
                      access="public",allow_overwrite=True,content_type="application/json",
@@ -245,7 +249,7 @@ class H(BaseHTTPRequestHandler):
                 if comentario.get("autor_sub")!=usuario.get("sub"):
                     return self._json({"error":"solo puedes editar tus comentarios"},403)
                 comentario["texto"]=texto; guardar_juegos(juegos)
-                return self._json({"ok":True})
+                return self._json(lista_comentarios(juego,usuario.get("sub")))
             with db() as con:
                 r=con.execute("SELECT autor_sub FROM comentarios WHERE id=? AND juego_id=?",
                               (int(p[4]),int(p[2]))).fetchone()
@@ -253,7 +257,9 @@ class H(BaseHTTPRequestHandler):
                 if r["autor_sub"]!=usuario.get("sub"):
                     return self._json({"error":"solo puedes editar tus comentarios"},403)
                 con.execute("UPDATE comentarios SET texto=? WHERE id=?",(texto,int(p[4]))); con.commit()
-                return self._json({"ok":True})
+                return self._json([{**dict(r),"es_mio":r["autor_sub"]==usuario.get("sub")}
+                                   for r in con.execute(
+                    "SELECT id,autor,texto,creado,autor_sub FROM comentarios WHERE juego_id=? ORDER BY id",(int(p[2]),))])
         if len(p)==4 and p[:2]==["api","juegos"] and p[3]=="megusta" and p[2].isdigit():
             if BLOB_ACTIVO:
                 juegos=cargar_juegos(); total=0
@@ -281,7 +287,8 @@ class H(BaseHTTPRequestHandler):
                 if comentario.get("autor_sub")!=usuario.get("sub"):
                     return self._json({"error":"solo puedes eliminar tus comentarios"},403)
                 juego["comentarios"]=[c for c in juego["comentarios"] if c.get("id")!=int(p[4])]
-                guardar_juegos(juegos); return self._json({"ok":True})
+                guardar_juegos(juegos)
+                return self._json(lista_comentarios(juego,usuario.get("sub")))
             with db() as con:
                 r=con.execute("SELECT autor_sub FROM comentarios WHERE id=? AND juego_id=?",
                               (int(p[4]),int(p[2]))).fetchone()
@@ -289,7 +296,9 @@ class H(BaseHTTPRequestHandler):
                 if r["autor_sub"]!=usuario.get("sub"):
                     return self._json({"error":"solo puedes eliminar tus comentarios"},403)
                 con.execute("DELETE FROM comentarios WHERE id=?",(int(p[4]),)); con.commit()
-                return self._json({"ok":True})
+                return self._json([{**dict(r),"es_mio":r["autor_sub"]==usuario.get("sub")}
+                                   for r in con.execute(
+                    "SELECT id,autor,texto,creado,autor_sub FROM comentarios WHERE juego_id=? ORDER BY id",(int(p[2]),))])
         if len(p)!=3 or p[:2]!=["api","juegos"] or not p[2].isdigit():
             return self._json({"error":"no encontrado"},404)
         def es_suyo(j):
