@@ -579,10 +579,14 @@ function vigilarDispositivo(sc){
    if(!tocado)return;
    const nombre=(tocado.getName?tocado.getName():tocado.sprite.name).toLowerCase();
    const esMovil=/m[oó]vil|tablet/.test(nombre);
-   if(esMovil&&!esTactil){e.preventDefault();e.stopPropagation();
-    alert('Tú no estás en móvil o tablet');}
-   if(!esMovil&&esTactil){e.preventDefault();e.stopPropagation();
-    alert('Tú no estás en ordenador');}
+   const aviso=esMovil&&!esTactil?'Tú no estás en móvil o tablet, ¿seguro que quieres continuar?'
+              :(!esMovil&&esTactil?'Tú no estás en ordenador, ¿seguro que quieres continuar?':'');
+   if(aviso){e.preventDefault();e.stopPropagation();
+    if(confirm(aviso)){
+     sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:false});
+     setTimeout(()=>{sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:true});
+      setTimeout(()=>sc.vm.postIOData('mouse',{x:tocado.x,y:tocado.y,isDown:false}),120);},120);
+    }}
   }catch(err){}
  },true);
 }
